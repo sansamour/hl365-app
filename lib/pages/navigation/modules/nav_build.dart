@@ -681,24 +681,26 @@ extension _NavBuild on _NavigationPageState {
                                                 'Google Maps',
                                                 _tileSource == 'google',
                                               ),
-                                            _layerItem(
-                                              'type:carto',
-                                              Icons.explore,
-                                              'CARTO Voyager',
-                                              _tileSource == 'carto',
-                                            ),
-                                            _layerItem(
-                                              'type:carto-light',
-                                              Icons.light_mode_outlined,
-                                              'CARTO Sáng',
-                                              _tileSource == 'carto-light',
-                                            ),
-                                            _layerItem(
-                                              'type:carto-dark',
-                                              Icons.dark_mode_outlined,
-                                              'CARTO Tối',
-                                              _tileSource == 'carto-dark',
-                                            ),
+                                            if (cartoHasKey) ...[
+                                              _layerItem(
+                                                'type:carto',
+                                                Icons.explore,
+                                                'CARTO Voyager',
+                                                _tileSource == 'carto',
+                                              ),
+                                              _layerItem(
+                                                'type:carto-light',
+                                                Icons.light_mode_outlined,
+                                                'CARTO Sáng',
+                                                _tileSource == 'carto-light',
+                                              ),
+                                              _layerItem(
+                                                'type:carto-dark',
+                                                Icons.dark_mode_outlined,
+                                                'CARTO Tối',
+                                                _tileSource == 'carto-dark',
+                                              ),
+                                            ],
                                             if (VietmapConfig.hasKeys) ...[
                                               _layerItem(
                                                 'type:vietmap',
@@ -714,13 +716,15 @@ extension _NavBuild on _NavigationPageState {
                                               ),
                                             ],
                                             // Same vector archive, but with the
-                                            // online CARTO raster underneath —
+                                            // online raster underneath —
                                             // nicer outside the archive's
                                             // coverage while there IS signal.
                                             _layerItem(
                                               'type:vector',
                                               Icons.layers,
-                                              'Bản đồ Vector + nền CARTO',
+                                              cartoHasKey
+                                                  ? 'Bản đồ Vector + nền CARTO'
+                                                  : 'Bản đồ Vector + nền OSM',
                                               _tileSource == 'vector',
                                             ),
                                             const PopupMenuDivider(height: 12),

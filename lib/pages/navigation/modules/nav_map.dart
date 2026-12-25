@@ -407,7 +407,7 @@ extension _NavMap on _NavigationPageState {
               // threw "`wmsOptions` or `urlTemplate` must be provided" (once at
               // startup, then thousands of times per second while navigating).
               urlTemplate: _basemapRasterUrl,
-              userAgentPackageName: 'com.navbridge.app',
+              userAgentPackageName: 'com.hl365.nav',
               tileProvider: kIsWeb ? NetworkTileProvider() : _tileProvider,
             ),
             // Rain radar (RainViewer) — a translucent live rain map above the
@@ -420,7 +420,7 @@ extension _NavMap on _NavigationPageState {
                 opacity: 0.55,
                 child: TileLayer(
                   urlTemplate: _radarLayerUrl!,
-                  userAgentPackageName: 'com.navbridge.app',
+                  userAgentPackageName: 'com.hl365.nav',
                   tileProvider: NetworkTileProvider(),
                   tileSize: 512,
                   maxNativeZoom: 7,
@@ -433,7 +433,7 @@ extension _NavMap on _NavigationPageState {
                 opacity: 0.55,
                 child: TileLayer(
                   urlTemplate: _satelliteLayerUrl!,
-                  userAgentPackageName: 'com.navbridge.app',
+                  userAgentPackageName: 'com.hl365.nav',
                   tileProvider: NetworkTileProvider(),
                   tileSize: 512,
                   maxNativeZoom: 6,
@@ -795,10 +795,12 @@ extension _NavMap on _NavigationPageState {
       'esri': 'ESRI Satellite',
       'topo': 'OpenTopoMap',
       if (GoogleTileConfig.hasKey) 'google': 'Google Maps',
-      // HL365 fork: CARTO here too (sharp @2x tiles, faster than OSM's polite pacing).
-      'carto': 'CARTO Voyager',
-      'carto-light': 'CARTO Sáng',
-      'carto-dark': 'CARTO Tối',
+      // HL365: only in a build that carries a CARTO key.
+      if (cartoHasKey) ...{
+        'carto': 'CARTO Voyager',
+        'carto-light': 'CARTO Sáng',
+        'carto-dark': 'CARTO Tối',
+      },
     };
     return PopupMenuButton<String>(
       tooltip: _offline

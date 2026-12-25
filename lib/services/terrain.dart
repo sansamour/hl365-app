@@ -37,7 +37,7 @@ const String kTerrainDir = 'nav_map/terrain';
 const int kTerrainMinZoom = 4;
 const int kTerrainMaxZoom = 13;
 
-const String _ua = 'navbridge/1.0 (offline terrain)';
+const String _ua = 'HL365/1.0 (offline terrain)';
 
 /// Decode a Terrarium RGB pixel to elevation in meters.
 double terrariumDecode(int r, int g, int b) => (r * 256 + g + b / 256) - 32768;

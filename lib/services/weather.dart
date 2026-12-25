@@ -208,7 +208,7 @@ Future<WeatherInfo?> fetchWeather(double lat, double lng) async {
       '&forecast_hours=8',
     );
     final res = await http
-        .get(url, headers: const {'User-Agent': 'navbridge/1.0 (weather)'})
+        .get(url, headers: const {'User-Agent': 'HL365/1.0 (weather)'})
         .timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) return null;
     final data = jsonDecode(utf8.decode(res.bodyBytes));
@@ -278,7 +278,7 @@ Future<List<Map<String, dynamic>>> _fetchMetarBatch() async {
             'https://aviationweather.gov/api/data/metar'
             '?format=json&ids=$ids',
           ),
-          headers: const {'User-Agent': 'navbridge/1.0 (weather metar)'},
+          headers: const {'User-Agent': 'HL365/1.0 (weather metar)'},
         )
         .timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) return const [];
@@ -630,7 +630,7 @@ Future<WeatherInfo?> fetchAccuWeather(double lat, double lng) async {
             'https://dataservice.accuweather.com/locations/v1/cities/'
             'geoposition/search?apikey=$key&q=$lat,$lng&language=vi',
           ),
-          headers: const {'User-Agent': 'navbridge/1.0 (accuweather)'},
+          headers: const {'User-Agent': 'HL365/1.0 (accuweather)'},
         )
         .timeout(const Duration(seconds: 10));
     if (locRes.statusCode != 200) return null;
@@ -644,7 +644,7 @@ Future<WeatherInfo?> fetchAccuWeather(double lat, double lng) async {
             'https://dataservice.accuweather.com/currentconditions/v1/'
             '$locKey?apikey=$key&language=vi&details=true',
           ),
-          headers: const {'User-Agent': 'navbridge/1.0 (accuweather)'},
+          headers: const {'User-Agent': 'HL365/1.0 (accuweather)'},
         )
         .timeout(const Duration(seconds: 10));
     if (curRes.statusCode != 200) return null;
@@ -663,7 +663,7 @@ Future<WeatherInfo?> fetchAccuWeather(double lat, double lng) async {
               'https://dataservice.accuweather.com/forecasts/v1/hourly/12hour/'
               '$locKey?apikey=$key&language=vi&metric=true',
             ),
-            headers: const {'User-Agent': 'navbridge/1.0 (accuweather)'},
+            headers: const {'User-Agent': 'HL365/1.0 (accuweather)'},
           )
           .timeout(const Duration(seconds: 10));
       if (fcRes.statusCode == 200) {

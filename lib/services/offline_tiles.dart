@@ -21,14 +21,14 @@ import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'offline_loader.dart' show readOfflineBytes;
-import 'vietmap_config.dart' show appendCartoApiKey;
+import 'vietmap_config.dart' show appendCartoApiKey, cartoHasKey;
 import 'google_tiles.dart' show GoogleTileConfig;
 
 /// User-Agent sent with every tile request. The OSM tile policy REQUIRES a
 /// distinct, stable User-Agent that names the app (library defaults are
 /// blocked).
 const String _ua =
-    'NavBridge/1.0 (Android; BLE portable navigation; online map display)';
+    'HL365/1.0 (Android; BLE portable navigation; online map display)';
 
 // ---- OSM-compliant tile fetching ---------------------------------------
 //
@@ -75,6 +75,24 @@ bool _isPngBytes(List<int> b) =>
 bool _isImageBytes(List<int> b) =>
     _isPngBytes(b) ||
     (b.length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF);
+
+/// HL365: CARTO's basemap terms (9.c) allow at most 30 days of on-device
+/// caching. Deletes [f] and returns true when it is a CARTO tile past that age.
+Future<bool> dropExpiredCartoTile(String? source, File f) async {
+  final isCarto =
+      cartoHasKey &&
+      source != null &&
+      (source == 'vector' || source.startsWith('carto'));
+  if (!isCarto) return false;
+  try {
+    final age = DateTime.now().difference(await f.lastModified());
+    if (age < const Duration(days: 30)) return false;
+    await f.delete();
+  } catch (_) {
+    // already gone, or not deletable: treat it as absent either way
+  }
+  return true;
+}
 
 /// Fallback tile servers PER BASEMAP SOURCE (no API key, attribution
 /// required), used when the primary server fails. Each source only fails
@@ -526,15 +544,12 @@ String pipAspect = '34';
 /// explicitly prohibits bulk/pre-downloading and has IP-banned this app before,
 /// so the region downloader never touches it.
 ///
-/// Default is CARTO's free basemaps (no API key — already used as the live-map
-/// fallback). Point it at your own / licensed server at build time:
+/// HL365: there is NO default. CARTO's basemap terms (9.c) forbid bulk download
+/// and OSM bans it, so the region downloader stays off until a licensed server
+/// is given at build time:
 /// `flutter build apk --dart-define=TILE_URL=https://HOST/{z}/{x}/{y}.png`
 /// Templates may use {z}/{x}/{y} and {s} (a/b/c subdomain balancing).
-const String tileDownloadBaseUrl = String.fromEnvironment(
-  'TILE_URL',
-  defaultValue:
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-);
+const String tileDownloadBaseUrl = String.fromEnvironment('TILE_URL');
 
 /// Human-readable label of the bulk-download tile source (shown in the UI).
 String get tileDownloadSourceLabel {
@@ -960,7 +975,7 @@ Future<void> saveRegions(List<OfflineRegion> rs) async {
 
 /// Downloads all tiles of a region with progress + cancel support.
 ///
-/// Uses a NON-OSM tile source ([tileDownloadBaseUrl] — default CARTO, or a
+/// Uses a NON-OSM tile source ([tileDownloadBaseUrl] — no default, set a
 /// self-hosted/licensed server via `--dart-define=TILE_URL`), so it never
 /// trips the OSM bulk-download ban. Single-threaded and rate-limited to keep
 /// any public host happy.
@@ -1172,7 +1187,9 @@ class OfflineTileImage extends ImageProvider<OfflineTileImage> {
     // The in-memory LRU above is the whole cache for that layer.
     final persist = source != 'google';
     final file = await tileFile(z, x, y, source: source);
-    if (persist && await file.exists()) {
+    if (persist &&
+        await file.exists() &&
+        !await dropExpiredCartoTile(source, file)) {
       try {
         final b = await file.readAsBytes();
         _putToMem(keyStr, b);
@@ -1218,6 +1235,10 @@ class OfflineTileImage extends ImageProvider<OfflineTileImage> {
       if (source != 'overview') await tileFile(z, x, y, source: 'overview'),
     ]) {
       if (!await alt.exists()) continue;
+      if (alt.path.contains('carto') &&
+          await dropExpiredCartoTile('carto', alt)) {
+        continue;
+      }
       try {
         final b = await alt.readAsBytes();
         _putToMem(keyStr, b);
@@ -1274,7 +1295,7 @@ class OfflineTileImage extends ImageProvider<OfflineTileImage> {
   ) async {
     for (final src in [source, 'carto', 'overview']) {
       final f = await tileFile(z, x, y, source: src);
-      if (await f.exists()) {
+      if (await f.exists() && !await dropExpiredCartoTile(src, f)) {
         try {
           return await f.readAsBytes();
         } catch (_) {}

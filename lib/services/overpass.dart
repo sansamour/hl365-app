@@ -126,7 +126,7 @@ const List<String> _endpoints = [
   'https://overpass.osm.ch/api/interpreter',
 ];
 
-const String _ua = 'navbridge/1.0 (BLE portable navigation; road info)';
+const String _ua = 'HL365/1.0 (BLE portable navigation; road info)';
 
 /// Vietnamese label + statutory default limit (km/h) per OSM/GraphHopper
 /// highway class value. Used when the way has no `maxspeed` tag.

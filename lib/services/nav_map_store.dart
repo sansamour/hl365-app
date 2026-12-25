@@ -171,7 +171,7 @@ Future<void> downloadNavMap({
   final client = http.Client();
   try {
     final req = http.Request('GET', url);
-    req.headers['User-Agent'] = 'NavBridge/1.0 (offline nav map download)';
+    req.headers['User-Agent'] = 'HL365/1.0 (offline nav map download)';
     final resp = await client.send(req).timeout(const Duration(seconds: 30));
     if (resp.statusCode != 200) {
       throw StateError('Tải bản đồ thất bại: HTTP ${resp.statusCode}');

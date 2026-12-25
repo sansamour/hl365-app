@@ -1,11 +1,11 @@
 {
-    "name": "eink_osm",
-    "short_name": "eink_osm",
+    "name": "HL365",
+    "short_name": "HL365",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "HL365 – chỉ đường",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

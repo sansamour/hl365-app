@@ -12,7 +12,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:navbridge/services/vietmap_config.dart';
 import 'package:navbridge/services/api_notice.dart' show noteVietmapQuota;
 
-const _ua = 'navbridge/1.0 (Vietmap search)';
+const _ua = 'HL365/1.0 (Vietmap search)';
 
 class VmSuggestion {
   final String refId;

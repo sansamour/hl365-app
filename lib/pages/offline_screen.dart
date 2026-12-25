@@ -2034,8 +2034,10 @@ class _RegionPickerState extends State<_RegionPicker> {
             ),
             children: [
               TileLayer(
-                urlTemplate: appendCartoApiKey(tileDownloadBaseUrl),
-                userAgentPackageName: 'com.navbridge.app',
+                urlTemplate: tileDownloadBaseUrl.isEmpty
+                    ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+                    : appendCartoApiKey(tileDownloadBaseUrl),
+                userAgentPackageName: 'com.hl365.nav',
               ),
             ],
           ),

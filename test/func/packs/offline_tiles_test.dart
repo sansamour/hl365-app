@@ -10,23 +10,20 @@ import 'package:navbridge/services/offline_tiles.dart';
 
 void main() {
   group('region download source', () {
-    test('bulk download source is configured and is NOT OpenStreetMap', () {
+    test('bulk download never points at OpenStreetMap or CARTO', () {
       // tile.openstreetmap.org prohibits bulk/pre-downloading and has
-      // IP-banned this app before — the downloader must never point at it.
-      expect(
-        tileDownloadBaseUrl,
-        isNotEmpty,
-        reason: 'the region downloader should be enabled',
-      );
-      expect(
-        tileDownloadBaseUrl.toLowerCase(),
-        isNot(contains('openstreetmap.org')),
-      );
-      expect(
-        tileDownloadBaseUrl,
-        contains('{z}/{x}/{y}'),
-        reason: 'a z/x/y tile template must be configured',
-      );
+      // IP-banned this app before; CARTO's basemap terms (9.c) forbid it too.
+      // HL365: no default source, a licensed server comes from TILE_URL.
+      final url = tileDownloadBaseUrl.toLowerCase();
+      expect(url, isNot(contains('openstreetmap.org')));
+      expect(url, isNot(contains('cartocdn.com')));
+      if (url.isNotEmpty) {
+        expect(
+          url,
+          contains('{z}/{x}/{y}'),
+          reason: 'a z/x/y tile template must be configured',
+        );
+      }
     });
   });
 

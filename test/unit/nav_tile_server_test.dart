@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navbridge/services/nav_tile_server.dart';
+import 'package:navbridge/services/vietmap_config.dart' show cartoHasKey;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +38,11 @@ void main() {
     test('maps vector to basemap fallback', () {
       final vec = NavTileServer.templatesForSource('vector');
       expect(vec, isNotEmpty);
-      expect(vec.first, contains('basemaps.cartocdn.com'));
+      // HL365: OSM unless the build carries a CARTO key.
+      expect(
+        vec.first,
+        contains(cartoHasKey ? 'basemaps.cartocdn.com' : 'openstreetmap'),
+      );
     });
 
     test('vietmap fallback when keys are absent', () {

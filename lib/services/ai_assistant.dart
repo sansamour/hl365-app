@@ -1178,7 +1178,7 @@ class AiAssistant {
         lower.contains('giúp') ||
         lower.contains('làm gì')) {
       return const AiReply(
-        'Chào bạn! Tôi là trợ lý NavBridge. Đang ngoại tuyến nên tôi trả lời '
+        'Chào bạn! Tôi là trợ lý HL365. Đang ngoại tuyến nên tôi trả lời '
             'được một số câu như: "trạm xăng gần nhất", "thời tiết", "bao lâu '
             'tới nơi". Có mạng để hỏi đầy đủ hơn.',
         'offline',

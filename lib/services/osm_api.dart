@@ -78,7 +78,7 @@ String? _adminKey(Object? raw) {
   return _removeDiacritics(s.toLowerCase());
 }
 
-const _ua = 'navbridge/1.0 (BLE portable navigation; OSM search)';
+const _ua = 'HL365/1.0 (BLE portable navigation; OSM search)';
 
 /// On-disk cache of recent results — used when the network is unavailable.
 final Map<String, List<OsmSuggestion>> _searchCache = {};
@@ -936,7 +936,7 @@ Future<List<OsmSuggestion>> googleGeocode(String text, {int limit = 6}) async {
       '&region=vn'
       '&key=$key';
   final res = await http
-      .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+      .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
       .timeout(const Duration(seconds: 15));
   if (res.statusCode != 200) return const [];
   final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -998,7 +998,7 @@ Future<List<OsmSuggestion>> googlePlaceAutocomplete(
     url += '&locationbias=circle:50000@${focus.latitude},${focus.longitude}';
   }
   final res = await http
-      .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+      .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
       .timeout(const Duration(seconds: 15));
   if (res.statusCode != 200) {
     noteGoogleQuota(statusCode: res.statusCode, body: res.body);
@@ -1057,7 +1057,7 @@ Future<(double, double, String)?> googlePlaceDetails(String placeId) async {
       '&language=vi'
       '&key=$key';
   final res = await http
-      .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+      .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
       .timeout(const Duration(seconds: 15));
   if (res.statusCode != 200) {
     noteGoogleQuota(statusCode: res.statusCode, body: res.body);
@@ -1104,7 +1104,7 @@ Future<List<(String, double, double)>> googlePlaceTextSearch(
       '&key=$key';
   try {
     final res = await http
-        .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+        .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
       noteGoogleQuota(statusCode: res.statusCode, body: res.body);
@@ -1153,7 +1153,7 @@ Future<String> reverseGeocode(LatLng pos) async {
           '&language=vi'
           '&key=$key';
       final res = await http
-          .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+          .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         ApiUsage.note('geocode');

@@ -40,7 +40,7 @@ Future<File> exportTripsBackup() async {
   };
   final docs = await getApplicationDocumentsDirectory();
   final file = File(
-    '${docs.path}/navbridge_backup_${DateTime.now().millisecondsSinceEpoch}.json',
+    '${docs.path}/hl365_backup_${DateTime.now().millisecondsSinceEpoch}.json',
   );
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(backup));
   return file;
@@ -51,7 +51,7 @@ Future<void> shareTripsBackup() async {
   final f = await exportTripsBackup();
   await Share.shareXFiles(
     [XFile(f.path, mimeType: 'application/json')],
-    text: 'NavBridge backup — all trips + fuel log',
+    text: 'HL365 backup — all trips + fuel log',
   );
 }
 

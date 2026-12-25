@@ -1,9 +1,9 @@
-# HL365 step 0A: build NavBridge for iOS with no signing, to sideload (Sideloadly) on a test iPhone.
+# HL365 step 0A: build the HL365 app for iOS with no signing, to sideload (Sideloadly) on a test iPhone.
 name: ios-unsigned
 on:
   workflow_dispatch:
   push:
-    branches: [hl365-ios]
+    branches: [main]
 jobs:
   build:
     # Two runner types at once: on 23/12/2026 macos-latest (arm64) and later macos-15-intel were each
@@ -24,9 +24,11 @@ jobs:
         run: flutter --version && xcodebuild -version
       - run: flutter pub get
       - name: Build (no codesign)
+        env:
+          CARTO_API_KEY: ${{ secrets.CARTO_API_KEY }}   # empty = the CARTO layers stay hidden
         run: |
           set -o pipefail
-          flutter build ios --release --no-codesign 2>&1 | tee build.log
+          flutter build ios --release --no-codesign --dart-define=CARTO_API_KEY="$CARTO_API_KEY" 2>&1 | tee build.log
       - name: Show build errors as one annotation (job logs need a login, annotations do not)
         if: failure()
         run: |
@@ -37,10 +39,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry navbridge-ios-unsigned.ipa Payload
-          ls -la navbridge-ios-unsigned.ipa
+          zip -qry hl365-ios-unsigned.ipa Payload
+          ls -la hl365-ios-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: navbridge-ios-unsigned-${{ matrix.os }}
-          path: navbridge-ios-unsigned.ipa
+          name: hl365-ios-unsigned-${{ matrix.os }}
+          path: hl365-ios-unsigned.ipa
           retention-days: 14

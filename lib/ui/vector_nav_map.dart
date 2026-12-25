@@ -32,7 +32,7 @@ import 'package:navbridge/services/poi_search.dart';
 import 'package:navbridge/ui/sign_icons.dart';
 import 'package:navbridge/services/terrain.dart';
 import 'package:navbridge/services/vietmap_config.dart'
-    show VietmapConfig, appendCartoApiKey;
+    show VietmapConfig, appendCartoApiKey, cartoHasKey;
 import 'package:navbridge/services/google_tiles.dart' show GoogleTileConfig;
 import 'package:navbridge/services/route_traffic.dart'
     show RouteTraffic, TrafficLevel;
@@ -1179,6 +1179,10 @@ class _VectorNavMapState extends State<VectorNavMap>
       // normal online basemap draws instead of a blank screen.
       final g = GoogleTileConfig.tileUrl();
       if (g != null) return [g];
+    }
+    // HL365: keyless CARTO tiles are only a stamped placeholder — use OSM.
+    if (!cartoHasKey && (src == 'vector' || src.startsWith('carto'))) {
+      return _osm();
     }
     switch (src) {
       case 'osm':

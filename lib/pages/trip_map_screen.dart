@@ -209,7 +209,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
             TileLayer(
               urlTemplate:
                   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-              userAgentPackageName: 'com.navbridge.app',
+              userAgentPackageName: 'com.hl365.nav',
               // Serve cached offline tiles first, then fall back to network.
               // ESRI World Street Map is used because OSM/CARTO tile hosts are
               // blocked / need an API key on some devices.

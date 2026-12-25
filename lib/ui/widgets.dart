@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:navbridge/core/nav_protocol.dart';
+import 'package:navbridge/services/vietmap_config.dart' show cartoHasKey;
 
 /// Google blue used across the app.
 const Color kAppBlue = Color(0xFF4285F4);
@@ -125,10 +126,17 @@ class OsmAttribution extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = source == 'google';
+    final carto =
+        cartoHasKey &&
+        (source == 'vector' || (source?.startsWith('carto') ?? false));
     return Padding(
       padding: EdgeInsets.only(bottom: 2),
       child: Text(
-        g ? '© Google' : '© OpenStreetMap',
+        g
+            ? '© Google'
+            : carto
+            ? '© OpenStreetMap contributors, © CARTO'
+            : '© OpenStreetMap',
         style: TextStyle(
           fontSize: 11,
           color: Colors.black54,

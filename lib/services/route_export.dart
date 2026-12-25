@@ -53,7 +53,7 @@ String gpxFromRoute({
 }) {
   final b = StringBuffer();
   b.writeln('<?xml version="1.0" encoding="UTF-8"?>');
-  b.writeln('<gpx version="1.1" creator="NavBridge" xmlns="$_gpxNs">');
+  b.writeln('<gpx version="1.1" creator="HL365" xmlns="$_gpxNs">');
   b.writeln('  <metadata>');
   b.writeln('    <name>${_xmlEscape(name)}</name>');
   b.writeln('    <time>${DateTime.now().toUtc().toIso8601String()}</time>');

@@ -1,3 +1,17 @@
+# HL365 – Chỉ đường
+
+Bản HL365 của [NavBridge](https://github.com/DangLamTung/navbridge) (tác giả
+DangLamTung, giấy phép MIT – xem [LICENSE](LICENSE)).
+
+Khác bản gốc: tên, mã app (`com.hl365.nav`) và logo HL365; ba lớp bản đồ CARTO
+chỉ hiện khi build có key (`--dart-define=CARTO_API_KEY=...`, trên GitHub là
+secret `CARTO_API_KEY`); chưa đặt `TILE_URL` thì không tải sẵn được ảnh bản đồ
+theo vùng, vì điều khoản CARTO và OpenStreetMap cấm tải hàng loạt.
+
+Phần dưới là tài liệu của NavBridge.
+
+---
+
 # NavBridge
 
 BLE portable turn-by-turn navigation: routes + turn-by-turn directions on

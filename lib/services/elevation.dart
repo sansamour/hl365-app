@@ -88,7 +88,7 @@ Future<ElevationInfo?> fetchRouteElevation(List<LatLng> poly) async {
     final res = await http
         .get(
           Uri.parse(url),
-          headers: const {'User-Agent': 'navbridge/1.0 (elevation)'},
+          headers: const {'User-Agent': 'HL365/1.0 (elevation)'},
         )
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {

@@ -257,13 +257,13 @@ Future<List<OsrmRoute>> fetchOsrmRoutes(
   var url = base + altPart + exclPart + bearingsPart;
   final reqTimeout = timeout ?? const Duration(seconds: 20);
   var res = await http
-      .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+      .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
       .timeout(reqTimeout);
   // Some OSRM servers reject bearings with HTTP 400 — retry without bearings.
   if (res.statusCode != 200 && bearingsPart.isNotEmpty) {
     url = base + altPart + exclPart;
     res = await http
-        .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+        .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
         .timeout(reqTimeout);
   }
   // Some OSRM servers don't define exclude classes and reject them with HTTP 400 —
@@ -271,7 +271,7 @@ Future<List<OsrmRoute>> fetchOsrmRoutes(
   if (res.statusCode != 200 && exclPart.isNotEmpty) {
     url = base + altPart;
     res = await http
-        .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+        .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
         .timeout(reqTimeout);
   }
   if (res.statusCode != 200) {
@@ -290,7 +290,7 @@ Future<List<OsrmRoute>> fetchOsrmRoutes(
   if (routes.isEmpty && bearingsPart.isNotEmpty) {
     url = base + altPart + exclPart;
     res = await http
-        .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+        .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
         .timeout(reqTimeout);
     if (res.statusCode == 200) {
       routes = await compute(
@@ -435,7 +435,7 @@ Future<LatLng?> matchGpsTrace(
       '$coords?overview=full&geometries=polyline&tidy=true';
   try {
     final res = await http
-        .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+        .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
         .timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) return null;
     final data = jsonDecode(utf8.decode(res.bodyBytes));

@@ -994,8 +994,7 @@ Future<bool> downloadToFile(
     // transfer and a flaky link could never finish.
     final resumeFrom = part.existsSync() ? part.lengthSync() : 0;
     final req = http.Request('GET', Uri.parse(url));
-    req.headers['User-Agent'] =
-        'navbridge/1.0 (BLE portable navigation; graph)';
+    req.headers['User-Agent'] = 'HL365/1.0 (BLE portable navigation; graph)';
     if (resumeFrom > 0) {
       debugPrint('DL: resuming at $resumeFrom bytes for $url');
       req.headers['Range'] = 'bytes=$resumeFrom-';

@@ -122,7 +122,7 @@ class OfflineDataUpdater {
   static final OfflineDataUpdater instance = OfflineDataUpdater._();
 
   static const _ua =
-      'NavBridge/1.0 (Android; BLE portable navigation; offline data update)';
+      'HL365/1.0 (Android; BLE portable navigation; offline data update)';
 
   /// True when a remote server is configured ([effectiveDataUpdateUrl] non-empty).
   bool get enabled => effectiveDataUpdateUrl.isNotEmpty;

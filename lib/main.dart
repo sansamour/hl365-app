@@ -108,7 +108,7 @@ class NavBridgeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const blue = Color(0xFF4285F4);
     return MaterialApp(
-      title: 'NavBridge',
+      title: 'HL365',
       debugShowCheckedModeBanner: false,
       // Lets the notification-tap handler (nav_foreground.dart) pop back to
       // the navigation page from anywhere.

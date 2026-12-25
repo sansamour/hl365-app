@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:navbridge/services/vietmap_config.dart' show cartoHasKey;
 
 class AppSettings {
   final bool forceOffline;
@@ -555,7 +556,11 @@ Future<AppSettings> _loadSettingsOnce() async {
     final headingSrc = rawHeadingSrc == 'phone' ? 'phone' : 'travel';
     // Only ids this build actually draws; anything else is the offline map.
     final rawLayer = (j['basemapLayer'] ?? 'offline') as String;
-    final layer = kBasemapLayers.contains(rawLayer) ? rawLayer : 'offline';
+    final layer =
+        kBasemapLayers.contains(rawLayer) &&
+            (cartoHasKey || !rawLayer.startsWith('carto'))
+        ? rawLayer
+        : 'offline';
     final customPrompt = (j['aiCustomPrompt'] ?? '') as String;
     final placeSuggestions = (j['aiPlaceSuggestions'] ?? true) as bool;
     final speechRate = ((j['ttsSpeechRate'] ?? 0.55) as num).toDouble().clamp(

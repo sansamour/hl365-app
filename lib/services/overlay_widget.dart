@@ -148,7 +148,7 @@ Future<void> startOverlay() async {
   );
   try {
     await FlutterOverlayWindow.showOverlay(
-      overlayTitle: 'NavBridge',
+      overlayTitle: 'HL365',
       overlayContent: 'Widget tốc độ / giới hạn',
       enableDrag: true,
       width: (widthDp * dpr).round(),

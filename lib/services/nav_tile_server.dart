@@ -22,9 +22,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import 'package:navbridge/services/offline_tiles.dart'
-    show fetchOnlineTileBytes, tileFile, isDefinitelyOffline, forceOffline;
+    show
+        dropExpiredCartoTile,
+        fetchOnlineTileBytes,
+        tileFile,
+        isDefinitelyOffline,
+        forceOffline;
 import 'package:navbridge/services/vietmap_config.dart'
-    show VietmapConfig, appendCartoApiKey;
+    show VietmapConfig, appendCartoApiKey, cartoHasKey;
 
 class NavTileServer {
   NavTileServer._();
@@ -97,6 +102,10 @@ class NavTileServer {
     String source, {
     bool nightMode = false,
   }) {
+    // HL365: keyless CARTO tiles are only a stamped placeholder — use OSM.
+    if (!cartoHasKey && (source == 'vector' || source.startsWith('carto'))) {
+      return templatesForSource('osm', nightMode: nightMode);
+    }
     switch (source) {
       // No templates BY DESIGN: this source is the on-device data — the vector
       // archive plus whatever raster tiles were downloaded. Without an explicit
@@ -385,6 +394,7 @@ class NavTileServer {
     try {
       final f = await tileFile(z, x, y, source: source);
       if (!await f.exists()) return null;
+      if (await dropExpiredCartoTile(source, f)) return null;
       final b = await f.readAsBytes();
       if (_isPng(b)) return b;
       return await _normalizePng(b);

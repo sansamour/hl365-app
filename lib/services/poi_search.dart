@@ -210,7 +210,7 @@ Future<List<PoiResult>> _queryOne(
       .post(
         Uri.parse(mirror),
         body: {'data': q},
-        headers: const {'User-Agent': 'navbridge/1.0 (POI search)'},
+        headers: const {'User-Agent': 'HL365/1.0 (POI search)'},
       )
       .timeout(const Duration(seconds: 12));
   if (res.statusCode != 200) throw Exception('Overpass HTTP ${res.statusCode}');
@@ -281,7 +281,7 @@ Future<List<ScenicSpot>> searchScenicSpots(
           .post(
             Uri.parse(mirror),
             body: {'data': q},
-            headers: const {'User-Agent': 'navbridge/1.0 (scenic search)'},
+            headers: const {'User-Agent': 'HL365/1.0 (scenic search)'},
           )
           .timeout(const Duration(seconds: 18));
       if (res.statusCode != 200) continue;

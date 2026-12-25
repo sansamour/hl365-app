@@ -176,6 +176,10 @@ String get effectiveDataUpdateUrl {
 /// Provided at BUILD TIME via `--dart-define=CARTO_API_KEY=...`.
 const String cartoApiKey = String.fromEnvironment('CARTO_API_KEY');
 
+/// HL365: CARTO stamps every keyless tile "API KEY REQUIRED", so its layers are
+/// offered only when a key was compiled in; without one the map uses OSM.
+const bool cartoHasKey = cartoApiKey != '';
+
 /// If [url] targets CARTO (`basemaps.cartocdn.com`) and [cartoApiKey] is set,
 /// appends `?key=...` (or `&key=...`) to authenticate the request.
 ///

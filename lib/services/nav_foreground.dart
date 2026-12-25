@@ -23,6 +23,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
 import 'package:navbridge/core/nav_protocol.dart';
 import 'package:navbridge/services/nav_engine.dart';
 import 'package:navbridge/services/offline_cameras.dart';
+import 'package:navbridge/services/offline_tiles.dart' show wakeWord;
 
 /// Persistent foreground-service notification id.
 const int kNavServiceNotificationId = 101;
@@ -79,7 +80,7 @@ class NavTaskHandler extends TaskHandler {
     );
     if (title != null || text != null) {
       await FlutterForegroundTask.updateService(
-        notificationTitle: title ?? 'NavBridge',
+        notificationTitle: title ?? 'HL365',
         notificationText: text ?? '',
       );
     }
@@ -160,7 +161,7 @@ class NavForegroundService {
   /// Start the persistent service (call when navigation begins).
   Future<void> start() async {
     await FlutterForegroundTask.startService(
-      notificationTitle: 'NavBridge',
+      notificationTitle: 'HL365',
       notificationText: 'Starting navigation…',
       callback: startCallback,
     );
@@ -174,8 +175,8 @@ class NavForegroundService {
   Future<void> startVoiceService() async {
     if (await FlutterForegroundTask.isRunningService) return;
     await FlutterForegroundTask.startService(
-      notificationTitle: 'NavBridge — đang nghe lệnh thoại',
-      notificationText: 'Nói "NavBridge" để ra lệnh',
+      notificationTitle: 'HL365 — đang nghe lệnh thoại',
+      notificationText: 'Nói "$wakeWord" để ra lệnh',
       callback: startCallback,
     );
   }

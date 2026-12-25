@@ -55,7 +55,7 @@ class AiConfig {
   /// Default system prompt — a Vietnamese navigation assistant grounded in
   /// the live drive context (position, route, ETA, camera ahead, …).
   static const String systemPrompt =
-      'Bạn là trợ lý dẫn đường NavBridge trên điện thoại. Trả lời ngắn gọn '
+      'Bạn là trợ lý dẫn đường HL365 trên điện thoại. Trả lời ngắn gọn '
       'bằng tiếng Việt, thân thiện, tập trung vào việc giúp tài xế: '
       'giải thích lộ trình, ước lượng thời gian, tìm trạm xăng/nhà hàng/'
       'cà phê võng gần tuyến đường, cảnh báo camera, thời tiết, mẹo lái xe. '

@@ -123,7 +123,7 @@ Future<List<OsrmRoute>> fetchGoogleRoutes(
   );
 
   final res = await http
-      .get(Uri.parse(url), headers: const {'User-Agent': 'navbridge/1.0'})
+      .get(Uri.parse(url), headers: const {'User-Agent': 'HL365/1.0'})
       .timeout(const Duration(seconds: 30));
   ApiUsage.note('directions');
   if (res.statusCode != 200) {
@@ -344,7 +344,7 @@ Future<List<OsrmRoute>> fetchGoogleRoutesV2(
               'routes.legs.steps.polyline.encodedPolyline,'
               'routes.legs.steps.startLocation,'
               'routes.legs.steps.navigationInstruction',
-          'User-Agent': 'navbridge/1.0',
+          'User-Agent': 'HL365/1.0',
         },
         body: body,
       )
@@ -473,7 +473,7 @@ Future<RouteTraffic?> fetchGoogleRouteTraffic({
                 'routes.duration,routes.staticDuration,'
                 'routes.distanceMeters,routes.polyline.encodedPolyline,'
                 'routes.travelAdvisory.speedReadingIntervals',
-            'User-Agent': 'navbridge/1.0',
+            'User-Agent': 'HL365/1.0',
           },
           body: body,
         )

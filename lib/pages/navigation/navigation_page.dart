@@ -886,8 +886,9 @@ class _NavigationPageState extends State<NavigationPage>
     // token created at runtime — so there is no static template here; the
     // getter below fills it in once the token exists (see GoogleTileConfig).
     // Billed: 100k tile requests/month free, then $0.60/1,000.
-    'vector':
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+    'vector': cartoHasKey
+        ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png'
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   };
 
   /// Raster basemap URL for the active source — NEVER null.

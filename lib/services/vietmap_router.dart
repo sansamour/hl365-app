@@ -16,7 +16,7 @@ import 'package:navbridge/services/api_notice.dart' show noteVietmapQuota;
 import 'package:navbridge/services/osrm.dart';
 import 'package:navbridge/services/vietmap_config.dart';
 
-const _ua = 'navbridge/1.0 (Vietmap route)';
+const _ua = 'HL365/1.0 (Vietmap route)';
 
 /// Route [points] via Vietmap route v4.
 /// [vehicle]: 'car' | 'motorcycle'.
