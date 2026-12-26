@@ -441,22 +441,23 @@ void main() {
   });
 
   group('spokenRoadName', () {
-    String name(String live, String route, {bool off = false}) =>
-        spokenRoadName(
-          live: live,
-          routeCurrent: route,
-          routeNames: [route, 'Quốc lộ 1 cũ'],
-          offRoute: off,
-        );
+    String name(String live, String route) => spokenRoadName(
+      live: live,
+      routeCurrent: route,
+      routeNames: [route, 'Quốc lộ 1 cũ'],
+    );
 
     test('a name the route does not know gives way to the route', () {
       expect(name('Phan Bội Châu', 'Đường Nam Liên'), 'Đường Nam Liên');
+      // the road before the turn, kept because the next one was not found
+      expect(name('Thăng Long', 'Đường Nam Liên'), 'Đường Nam Liên');
     });
 
     test('the live name wins while the route knows it', () {
       // the step flipped early: still on the road before the turn
       expect(name('Quốc lộ 1 cũ', 'Đường Nam Liên'), 'Quốc lộ 1 cũ');
       expect(name('Nam Liên', 'Đường Nam Liên'), 'Nam Liên');
+      expect(name('', 'Đường Nam Liên'), 'Đường Nam Liên');
     });
 
     test('an unnamed step: no name rather than one from elsewhere', () {
@@ -469,14 +470,6 @@ void main() {
       expect(unnamed('Nguyễn Trãi', const ['Đường Nam Liên']), '');
       expect(unnamed('Nguyễn Trãi', const []), ''); // the last, unnamed stretch
       expect(unnamed('Lê Lợi', const []), 'Lê Lợi');
-    });
-
-    test('one source only, or off the route: what there is', () {
-      expect(name('', 'Đường Nam Liên'), 'Đường Nam Liên');
-      expect(
-        name('Phan Bội Châu', 'Đường Nam Liên', off: true),
-        'Phan Bội Châu',
-      );
     });
   });
 }

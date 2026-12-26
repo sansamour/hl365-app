@@ -56,15 +56,15 @@ String pickRoadName({
 /// driver was told a moment ago — "rẽ trái vào Đường Nam Liên", then "đi trên
 /// Phan Bội Châu" (2026-12-26). Then the route's own name is used, or none:
 /// also when [live] is a street of another part of the route ([allNames]).
+/// Nothing is said off the route (a reroute runs), so that needs no rule here.
 String spokenRoadName({
   required String live,
   required String routeCurrent,
   required Iterable<String> routeNames,
   Iterable<String> allNames = const [],
-  bool offRoute = false,
 }) {
   if (live.isEmpty) return routeCurrent;
-  if (offRoute || routeNames.any((n) => sameRoad(n, live))) return live;
+  if (routeNames.any((n) => sameRoad(n, live))) return live;
   if (routeCurrent.isNotEmpty) return routeCurrent;
   if (routeNames.isNotEmpty || allNames.any((n) => sameRoad(n, live))) {
     return '';
