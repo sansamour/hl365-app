@@ -4,6 +4,22 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.3.2 — 2026-12-26 (build 4024)
+
+- **Android: navigation no longer crashes on start.** `build.gradle.kts` still
+  dropped `timber` because the Vietmap SDK used to bundle it; that SDK is gone,
+  so MapLibre's `MapView` died with `NoClassDefFoundError: timber.log.Timber`.
+- **The display no longer lags minutes behind.** Writes to the board were queued
+  faster than a slow phone can deliver them, and a timed-out write stayed in the
+  queue. Now one frame is in flight and only the newest of each type waits
+  (`lib/core/latest_frame_queue.dart`).
+- **The whole route reaches the display.** Frames were cut into 500-byte pieces
+  whatever the board accepts; HL365 takes 253, so the 268-byte route frame was
+  always refused. Pieces now follow the negotiated MTU.
+- **iPhone: guidance is heard.** Recorded clips and chimes had no iOS player at
+  all, and spoken guidance followed the ring/silent switch. Both now use a
+  `playback` audio session and lower the music while speaking.
+
 ## 1.3.1 — 2026-11-02 (build 4023)
 
 **The car arrow points where the car is actually facing, and the monthly data

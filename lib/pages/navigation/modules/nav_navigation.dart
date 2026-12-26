@@ -415,60 +415,73 @@ extension _NavNavigation on _NavigationPageState {
   /// Push the overlay frames to the ESP32 2.8" display (NAV-OSM board):
   /// live position, next maneuver, ETA and the current HUD time. Each packet
   /// replaces the previous one on the board, so a dropped write self-heals
-  /// on the next ~1 Hz tick.
+  /// on the next ~1 Hz tick. Not awaited: all frames of one tick are queued at
+  /// once, so a slow link can never mix an old tick into a newer one.
   Future<void> _sendToMap(NavProgress nav) async {
     if (!_mapClock.isConnected) return;
     final cur = _current;
     if (cur != null) {
-      await _mapClock.sendFrame(
-        buildMapPosFrame(
-          lat: cur.latitude,
-          lon: cur.longitude,
-          spd: (_lastSpeedMps * 3.6).round().clamp(0, 255),
-          hdg: _routeBearing.round() % 360,
-          speedLimit: _effectiveSpeedLimit,
+      unawaited(
+        _mapClock.sendFrame(
+          buildMapPosFrame(
+            lat: cur.latitude,
+            lon: cur.longitude,
+            spd: (_lastSpeedMps * 3.6).round().clamp(0, 255),
+            hdg: _routeBearing.round() % 360,
+            speedLimit: _effectiveSpeedLimit,
+          ),
         ),
       );
     }
-    await _mapClock.sendFrame(
-      buildMapNavFrame(
-        dist: nav.meter,
-        maneuverId: mapManeuverIdForIcon(nav.iconCode),
-        street: nav.text,
+    unawaited(
+      _mapClock.sendFrame(
+        buildMapNavFrame(
+          dist: nav.meter,
+          maneuverId: mapManeuverIdForIcon(nav.iconCode),
+          street: nav.text,
+        ),
       ),
     );
     // Second maneuver (0x08) — the turn AFTER the upcoming one, shown as the
     // board's secondary HUD maneuver. Only sent when there is one.
     if (nav.nextIconCode != 0 || nav.nextNextText.isNotEmpty) {
-      await _mapClock.sendFrame(
-        buildMapNav2Frame(
-          dist: nav.nextMeter,
-          maneuverId: mapManeuverIdForIcon(nav.nextIconCode),
-          street: nav.nextNextText,
+      unawaited(
+        _mapClock.sendFrame(
+          buildMapNav2Frame(
+            dist: nav.nextMeter,
+            maneuverId: mapManeuverIdForIcon(nav.nextIconCode),
+            street: nav.nextNextText,
+          ),
         ),
       );
     }
     // Speed camera ahead (0x09) — dist=0 clears the alert when none is near.
-    await _mapClock.sendFrame(
-      buildMapCameraFrame(
-        dist: _nextCamera?.routeMeters.round().clamp(0, 0xFFFF) ?? 0,
-        // All bundled cameras are static; type 1 = mobile ("MOBILE CAM").
-        type: 0,
+    unawaited(
+      _mapClock.sendFrame(
+        buildMapCameraFrame(
+          dist: _nextCamera?.routeMeters.round().clamp(0, 0xFFFF) ?? 0,
+          // All bundled cameras are static; type 1 = mobile ("MOBILE CAM").
+          type: 0,
+        ),
       ),
     );
-    await _mapClock.sendFrame(
-      buildMapEtaFrame(
-        hour: nav.etaHour,
-        minute: nav.etaMinute,
-        arrive: _destinationName,
+    unawaited(
+      _mapClock.sendFrame(
+        buildMapEtaFrame(
+          hour: nav.etaHour,
+          minute: nav.etaMinute,
+          arrive: _destinationName,
+        ),
       ),
     );
     // HUD clock — only when the minute ticks.
     final now = DateTime.now();
     if (now.minute != _lastMapClockMinute) {
       _lastMapClockMinute = now.minute;
-      await _mapClock.sendFrame(
-        buildMapClockFrame(hour: now.hour, minute: now.minute),
+      unawaited(
+        _mapClock.sendFrame(
+          buildMapClockFrame(hour: now.hour, minute: now.minute),
+        ),
       );
     }
   }
@@ -499,8 +512,8 @@ extension _NavNavigation on _NavigationPageState {
       d += distanceMeters(geometry[i - 1], geometry[i]);
       if (d >= kMapAheadMeters) break;
     }
-    await _mapClock.sendFrame(
-      buildMapRouteFrame(_decimateRoute(ahead, max: 24)),
+    unawaited(
+      _mapClock.sendFrame(buildMapRouteFrame(_decimateRoute(ahead, max: 24))),
     );
     // Route continuation: the rest of the route beyond the near window, drawn
     // faint behind it so the driver sees where the road goes next. Resampled to
@@ -511,8 +524,10 @@ extension _NavNavigation on _NavigationPageState {
       // 1, a zero-length leading segment the board had to decode).
       final cont = geometry.sublist(start + 1);
       if (cont.length > 1) {
-        await _mapClock.sendFrame(
-          buildMapRouteContFrame(_decimateRoute(cont, max: 64)),
+        unawaited(
+          _mapClock.sendFrame(
+            buildMapRouteContFrame(_decimateRoute(cont, max: 64)),
+          ),
         );
       }
     }

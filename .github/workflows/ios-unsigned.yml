@@ -22,6 +22,14 @@ jobs:
           cache: true
       - name: Versions
         run: flutter --version && xcodebuild -version
+      # The recorded voice packs are not in git: without this the iPhone app has
+      # no clips to play. They live in the upstream project's release, and
+      # GITHUB_REPOSITORY here is our own repo, so name it.
+      - name: Fetch voice packs
+        run: |
+          chmod +x tool/fetch_assets.sh tool/stub_assets.sh
+          GITHUB_REPOSITORY=DangLamTung/navbridge ./tool/fetch_assets.sh
+          ./tool/stub_assets.sh
       - run: flutter pub get
       - name: Build (no codesign)
         env:
@@ -39,6 +47,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
+          # the default pack must be inside, or the phone is mute again
+          test -s Payload/Runner.app/Frameworks/App.framework/flutter_assets/assets/audio/voice_vn_hanoi_quyphai/MANIFEST.json
           zip -qry hl365-ios-unsigned.ipa Payload
           ls -la hl365-ios-unsigned.ipa
       - uses: actions/upload-artifact@v4

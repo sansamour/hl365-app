@@ -14,6 +14,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:navbridge/core/latest_frame_queue.dart';
+import 'package:navbridge/core/map_protocol.dart' show mapTypeWeather;
 
 /// Link state exposed to the UI (decoupled from flutter_blue_plus types).
 enum ClockLink { off, connecting, connected }
@@ -203,6 +205,7 @@ class BleMapClock {
     _connSub = device.connectionState.listen((state) {
       if (state == BluetoothConnectionState.disconnected) {
         debugPrint('[MAP] link dropped by hardware (${device.remoteId.str})');
+        _queue.clear();
         _setLink(ClockLink.off);
       }
     });
@@ -311,19 +314,11 @@ class BleMapClock {
     }
   }
 
-  /// Send a weather frame to the ESP's weather service (type 0x07). Best-effort.
+  /// Send a weather frame to the ESP's weather service (type 0x07). Best-effort:
+  /// false when the board has no weather service (use [sendFrame] then).
   Future<bool> sendWeatherFrame(Uint8List frame) async {
-    final w = _weatherWrite;
-    if (w == null) return false;
-    try {
-      await w
-          .write(frame, withoutResponse: true)
-          .timeout(const Duration(seconds: 4));
-      return true;
-    } catch (e) {
-      debugPrint('[MAP] weather write failed: $e');
-      return false;
-    }
+    if (_weatherWrite == null) return false;
+    return _queue.add(frame);
   }
 
   /// Read the board's "NAV-OSM ready" banner (best-effort).
@@ -339,45 +334,54 @@ class BleMapClock {
     }
   }
 
-  /// Send a binary overlay frame, splitting it into ≤[MapChunkSize] byte
-  /// writes (under the 512-byte MTU like the reference web client) and
-  /// auto-selecting the write type from the stack's reported properties.
-  Future<bool> sendFrame(Uint8List frame, {int chunkSize = 500}) async {
+  /// Queue a binary overlay frame for the board. One frame is written at a
+  /// time and a waiting frame is replaced by a newer one of its type, so a slow
+  /// link shows fresh data late instead of building a backlog.
+  Future<bool> sendFrame(Uint8List frame) async {
+    if (_write == null) return false;
+    return _queue.add(frame);
+  }
+
+  late final LatestFrameQueue _queue = LatestFrameQueue(_writeFrame);
+
+  Future<bool> _writeFrame(Uint8List frame) async {
+    final weather = _weatherWrite;
+    if (weather != null &&
+        frame.length > 2 &&
+        frame[2] == mapTypeWeather &&
+        await _writeTo(weather, frame)) {
+      return true;
+    }
     final w = _write;
-    if (w == null) return false;
-    final props = w.properties;
-    final preferResponse = props.write && !props.writeWithoutResponse;
+    return w != null && await _writeTo(w, frame);
+  }
 
-    Future<bool> attempt(bool useResponse, Uint8List data) async {
-      try {
-        if (useResponse) {
-          await w
-              .write(data, withoutResponse: false)
-              .timeout(const Duration(seconds: 4));
-        } else {
-          unawaited(w.write(data, withoutResponse: true));
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-        return true;
-      } catch (e) {
-        debugPrint('[MAP] write(response=$useResponse) failed: $e');
-        return false;
-      }
-    }
-
-    final chunks = <Uint8List>[];
+  /// Write [frame] in pieces that fit the MTU, with the write type the
+  /// characteristic supports. The MTU is what the board agreed to, not the 512
+  /// we asked for: HL365 answers 256, and the fixed 500-byte pieces used before
+  /// made every 268-byte whole-route frame fail.
+  Future<bool> _writeTo(BluetoothCharacteristic c, Uint8List frame) async {
+    final chunkSize = (c.device.mtuNow - 3).clamp(20, 500);
+    // Only write types the board declares: asking for the other one throws.
+    final types = [
+      if (c.properties.writeWithoutResponse) true,
+      if (c.properties.write) false,
+    ];
     for (var i = 0; i < frame.length; i += chunkSize) {
-      chunks.add(
-        Uint8List.sublistView(
-          frame,
-          i,
-          i + chunkSize > frame.length ? frame.length : i + chunkSize,
-        ),
-      );
-    }
-    for (final chunk in chunks) {
-      var ok = await attempt(preferResponse, chunk);
-      if (!ok) ok = await attempt(!preferResponse, chunk);
+      final end = i + chunkSize > frame.length ? frame.length : i + chunkSize;
+      final chunk = Uint8List.sublistView(frame, i, end);
+      var ok = false;
+      for (final noResponse in types) {
+        try {
+          // The library's own timeout, not Future.timeout(): that one gives up
+          // waiting but leaves the write in the library's queue.
+          await c.write(chunk, withoutResponse: noResponse, timeout: 5);
+          ok = true;
+          break;
+        } catch (e) {
+          debugPrint('[MAP] write(response=${!noResponse}) failed: $e');
+        }
+      }
       if (!ok) return false;
     }
     return true;
@@ -404,6 +408,7 @@ class BleMapClock {
       await FlutterBluePlus.stopScan();
     }
     final dev = _device;
+    _queue.clear();
     _write = null;
     _weatherWrite = null;
     _device = null;
@@ -425,6 +430,7 @@ class BleMapClock {
     _connSub = null;
     _scanSub?.cancel();
     _scanSub = null;
+    _queue.clear();
     _linkController.close();
     _scanController.close();
     _gpsController.close();

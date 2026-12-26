@@ -157,7 +157,7 @@ class VoiceGuide {
 
   /// Native channel that asks Android to PAUSE media during an announcement so
   /// the navigation voice isn't drowned out by YouTube / Spotify. See
-  /// MainActivity.kt (navbridge/audio).
+  /// MainActivity.kt and, on iPhone, AppDelegate.swift (navbridge/audio).
   static const MethodChannel _audioChannel = MethodChannel('navbridge/audio');
 
   /// Apply the persisted guidance volume (0..1). Called at init and before
@@ -203,6 +203,22 @@ class VoiceGuide {
       try {
         await _tts.setSharedInstance(true);
       } catch (_) {}
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        // iOS default (soloAmbient) is silenced by the ring/silent switch and
+        // the lock screen, i.e. no guidance at all on a muted phone. Same
+        // session as AppDelegate.swift (navbridge/audio).
+        try {
+          await _tts.setIosAudioCategory(
+            IosTextToSpeechAudioCategory.playback,
+            [
+              IosTextToSpeechAudioCategoryOptions.duckOthers,
+              IosTextToSpeechAudioCategoryOptions
+                  .interruptSpokenAudioAndMixWithOthers,
+            ],
+            IosTextToSpeechAudioMode.voicePrompt,
+          );
+        } catch (_) {}
+      }
       try {
         // When an utterance finishes, release the paused media focus so
         // YouTube / radio resumes where it left off.
