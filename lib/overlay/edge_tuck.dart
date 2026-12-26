@@ -18,6 +18,16 @@ const double kTabHeight = 104;
 /// slow finger (the plugin drops fractions of a pixel at every step).
 const double kTuckOver = 12;
 
+/// Kept free at the top and bottom: the status bar and the navigation bar. A
+/// window under one of them is squeezed by the system and loses part of itself.
+const double kTopGap = 28;
+const double kBottomGap = 52;
+
+/// Where a window of [height] may stand, for a wish [y].
+double keepBetweenBars(double y, double height, double screenHeight) => y
+    .clamp(kTopGap, math.max(kTopGap, screenHeight - kBottomGap - height))
+    .toDouble();
+
 /// A tab pulled this far away from its edge opens.
 const double kPullOut = 24;
 
@@ -41,7 +51,7 @@ BubblePlace placeAfterDrag({
   double scale = 1,
 }) {
   final tab = kTabWidth * scale;
-  double top(double h) => y.clamp(0, math.max(0, screenHeight - h)).toDouble();
+  double top(double h) => keepBetweenBars(y, h, screenHeight);
   BubblePlace tucked(TuckSide side) => BubblePlace(
     side,
     side == TuckSide.right ? 0 : screenWidth - tab,

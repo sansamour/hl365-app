@@ -204,11 +204,53 @@ class _OverlayAppState extends State<OverlayApp> {
     });
   }
 
+  /// Height of what the open bubble shows now (dp, scaled); 0 = not known yet.
+  /// It has more rows on a trip than when the car just stands.
+  double _contentHeight = 0;
+  final GlobalKey _contentKey = GlobalKey();
+
+  /// Size of the open bubble. The window must not be higher than its content:
+  /// the empty rest catches touches, and made the bubble jump up when it was
+  /// dropped near the bottom.
+  (double, double) get _openSize {
+    final (w, h) = overlaySizeDpFor(_layout, scale: _scale);
+    return (w, _contentHeight > 0 ? _contentHeight + 6 : h);
+  }
+
+  Size get _screen {
+    final display = View.of(context).display;
+    return display.size / display.devicePixelRatio;
+  }
+
+  void _measure() {
+    if (!mounted || _tucked != TuckSide.none) return;
+    final h = (_contentKey.currentContext?.size?.height ?? 0) * _scale;
+    if (h <= 0 || (h - _contentHeight).abs() < 3) return;
+    _contentHeight = h;
+    unawaited(_grow());
+  }
+
+  /// Content got higher or lower: same corner, but still above the bottom bar.
+  Future<void> _grow() async {
+    await _fitWindow();
+    try {
+      final pos = await FlutterOverlayWindow.getOverlayPosition();
+      if (!mounted) return;
+      final y = keepBetweenBars(pos.y, _openSize.$2, _screen.height);
+      if ((y - pos.y).abs() < 1) return;
+      final at = OverlayPosition(pos.x, y.roundToDouble());
+      await FlutterOverlayWindow.moveOverlay(at);
+      _placedAt = at;
+    } catch (_) {
+      // no window (yet)
+    }
+  }
+
   /// The window's size follows its content (dp). Only this engine can do it: the
   /// plugin listens for `resizeOverlay` on the overlay's own channel.
   Future<void> _fitWindow() async {
     final (w, h) = _tucked == TuckSide.none
-        ? overlaySizeDpFor(_layout, scale: _scale)
+        ? _openSize
         : (kTabWidth * _scale, kTabHeight * _scale);
     try {
       await FlutterOverlayWindow.resizeOverlay(w.round(), h.round(), true);
@@ -224,9 +266,8 @@ class _OverlayAppState extends State<OverlayApp> {
       final pos = await FlutterOverlayWindow.getOverlayPosition();
       final before = _placedAt;
       if (!mounted) return;
-      final display = View.of(context).display;
-      final screen = display.size / display.devicePixelRatio;
-      final (w, h) = overlaySizeDpFor(_layout, scale: _scale);
+      final screen = _screen;
+      final (w, h) = _openSize;
       final moved =
           before == null ||
           (pos.x - before.x).abs() > 4 ||
@@ -237,7 +278,7 @@ class _OverlayAppState extends State<OverlayApp> {
         to = BubblePlace(
           TuckSide.none,
           _tucked == TuckSide.right ? 0 : screen.width - w,
-          pos.y.clamp(0, math.max(0, screen.height - h)).toDouble(),
+          keepBetweenBars(pos.y, h, screen.height),
         );
       } else {
         to = placeAfterDrag(
@@ -530,6 +571,7 @@ class _OverlayAppState extends State<OverlayApp> {
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
     final isDial = _layout == 'dial' || _layout == 'speedometer';
     final isHorizontal = _layout == 'horizontal';
@@ -545,9 +587,14 @@ class _OverlayAppState extends State<OverlayApp> {
             ? _buildTab()
             : Material(
                 color: Colors.transparent,
-                child: Align(
+                // As high as it likes: the window follows (see [_measure]).
+                child: OverflowBox(
                   alignment: Alignment.topRight,
+                  minWidth: 0,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
                   child: Transform.scale(
+                    key: _contentKey,
                     scale: _scale,
                     alignment: Alignment.topRight,
                     child: isDial

@@ -4,6 +4,13 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.6.2 — 2026-12-26 (build 4035)
+
+- **Android bubble dropped at the bottom stays whole.** Its window was higher
+  than what it shows, so it jumped up, and under the navigation bar the system
+  cut it. The window is now as high as its content and keeps off both bars; only
+  the left and right edges tuck it away.
+
 ## 1.6.1 — 2026-12-26 (build 4034)
 
 - **"Đi trên …" really follows the route now.** The rule of 1.5.1 was switched
