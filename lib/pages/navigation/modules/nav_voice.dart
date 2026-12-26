@@ -781,9 +781,12 @@ extension _NavVoice on _NavigationPageState {
     // engine name is the fallback, since 62 % of Waze segments carry no name.
     final liveRoad = _roadInfo?.name ?? '';
     final engineName = nav.text == kContinuePlaceholder ? '' : nav.text;
-    final cur = liveRoad.isNotEmpty
-        ? liveRoad
-        : (engineName.isNotEmpty ? engineName : '');
+    final cur = spokenRoadName(
+      live: liveRoad,
+      routeCurrent: engineName,
+      routeNames: _routeEvidence(),
+      offRoute: _offRouteSince != null,
+    );
     // The street we turn INTO: the engine's step name, or the one resolved
     // from the posted-limit layer when the engine step is unnamed (see
     // `_ensureNextStreetLimit`) — so the callout always names the road the

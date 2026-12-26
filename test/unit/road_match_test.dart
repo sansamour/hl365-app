@@ -26,10 +26,9 @@ void main() {
   });
 
   group('pickRoadName — the route as a veto', () {
-
     test('4 cases', () {
-    // ---- case: keeps the route street when the match is off-route ----
-    (() {
+      // ---- case: keeps the route street when the match is off-route ----
+      (() {
         // The 17:35 case: the match said 'Trường Chinh' (80 m away) while the car
         // was on 'Trương Công Định' (3 m) — the route knew which one it was on.
         expect(
@@ -41,12 +40,10 @@ void main() {
           ),
           'Trương Công Định',
         );
+      })();
 
-    })();
-
-
-    // ---- case: accepts the match when the route agrees ----
-    (() {
+      // ---- case: accepts the match when the route agrees ----
+      (() {
         expect(
           pickRoadName(
             current: 'Lũy Bán Bích',
@@ -56,12 +53,10 @@ void main() {
           ),
           'Đường 30 Tháng 4',
         );
+      })();
 
-    })();
-
-
-    // ---- case: trusts the match when neither name is on the route ----
-    (() {
+      // ---- case: trusts the match when neither name is on the route ----
+      (() {
         expect(
           pickRoadName(
             current: 'Hẻm 8 Yên Đổ',
@@ -71,12 +66,10 @@ void main() {
           ),
           'Hẻm 4 Vườn Lài',
         );
+      })();
 
-    })();
-
-
-    // ---- case: keeps the current name when the match has none ----
-    (() {
+      // ---- case: keeps the current name when the match has none ----
+      (() {
         expect(
           pickRoadName(
             current: 'Ấp Bắc',
@@ -86,51 +79,49 @@ void main() {
           ),
           'Ấp Bắc',
         );
-
-    })();
+      })();
     });
-
   });
 
   group('sameRoadSpelling', () {
-
     test('3 cases', () {
-    // ---- case: ignores case, diacritics and punctuation only ----
-    (() {
+      // ---- case: ignores case, diacritics and punctuation only ----
+      (() {
         // 2026-09-22 20:54: the label churned Cộng Hòa ⇄ Cộng Hoà for 54 s.
         expect(sameRoadSpelling('Cộng Hòa', 'Cộng Hoà'), isTrue);
-        expect(sameRoadSpelling('Ni Sư Huỳnh Liên', 'Ni sư Huỳnh Liên'), isTrue);
+        expect(
+          sameRoadSpelling('Ni Sư Huỳnh Liên', 'Ni sư Huỳnh Liên'),
+          isTrue,
+        );
         expect(sameRoadSpelling('Lũy Bán Bích', 'Luy Ban Bich'), isTrue);
+      })();
 
-    })();
-
-
-    // ---- case: keeps a side street distinct from the road it hangs off ----
-    (() {
+      // ---- case: keeps a side street distinct from the road it hangs off ----
+      (() {
         // sameRoad() treats containment as one road (used for the route veto),
         // but a name change must still be able to show the alley.
-        expect(sameRoad('Hẻm 62/1 Trương Công Định', 'Trương Công Định'), isTrue);
-        expect(sameRoadSpelling('Hẻm 62/1 Trương Công Định', 'Trương Công Định'),
-            isFalse);
+        expect(
+          sameRoad('Hẻm 62/1 Trương Công Định', 'Trương Công Định'),
+          isTrue,
+        );
+        expect(
+          sameRoadSpelling('Hẻm 62/1 Trương Công Định', 'Trương Công Định'),
+          isFalse,
+        );
+      })();
 
-    })();
-
-
-    // ---- case: empty names never match ----
-    (() {
+      // ---- case: empty names never match ----
+      (() {
         expect(sameRoadSpelling('', ''), isFalse);
         expect(sameRoadSpelling('', 'Cộng Hòa'), isFalse);
-
-    })();
+      })();
     });
-
   });
 
   group('RoadNameHysteresis', () {
-
     test('7 cases', () {
-    // ---- case: a single odd fix cannot relabel the road ----
-    (() {
+      // ---- case: a single odd fix cannot relabel the road ----
+      (() {
         final h = RoadNameHysteresis();
         expect(
           h.accept(current: 'Ấp Bắc', candidate: 'Lũy Bán Bích', movedM: 4),
@@ -145,24 +136,20 @@ void main() {
           h.accept(current: 'Ấp Bắc', candidate: 'Lũy Bán Bích', movedM: 4),
           isFalse,
         );
+      })();
 
-    })();
-
-
-    // ---- case: a real change is published once it repeats ----
-    (() {
+      // ---- case: a real change is published once it repeats ----
+      (() {
         final h = RoadNameHysteresis();
         h.accept(current: 'Ấp Bắc', candidate: 'Trường Chinh', movedM: 9);
         expect(
           h.accept(current: 'Ấp Bắc', candidate: 'Trường Chinh', movedM: 9),
           isTrue,
         );
+      })();
 
-    })();
-
-
-    // ---- case: travel forces a change through after 30 m ----
-    (() {
+      // ---- case: travel forces a change through after 30 m ----
+      (() {
         final h = RoadNameHysteresis();
         var published = false;
         // A slow, steady change: 6 fixes × 6 m = 36 m, never twice in a row.
@@ -174,24 +161,20 @@ void main() {
           );
         }
         expect(published, isTrue);
+      })();
 
-    })();
-
-
-    // ---- case: returning to the current name clears the pending change ----
-    (() {
+      // ---- case: returning to the current name clears the pending change ----
+      (() {
         final h = RoadNameHysteresis();
         h.accept(current: 'Ấp Bắc', candidate: 'Lũy Bán Bích', movedM: 5);
         expect(h.confirmations, 1);
         h.accept(current: 'Ấp Bắc', candidate: 'Ấp Bắc', movedM: 5);
         expect(h.pending, isNull);
         expect(h.confirmations, 0);
+      })();
 
-    })();
-
-
-    // ---- case: a variant spelling of the current name is not a change ----
-    (() {
+      // ---- case: a variant spelling of the current name is not a change ----
+      (() {
         final h = RoadNameHysteresis();
         for (var i = 0; i < 5; i++) {
           expect(
@@ -200,12 +183,10 @@ void main() {
           );
         }
         expect(h.pending, isNull);
+      })();
 
-    })();
-
-
-    // ---- case: two writers on one fix are ONE observation ----
-    (() {
+      // ---- case: two writers on one fix are ONE observation ----
+      (() {
         // The graph refresh and the layer correction both publish on every fix;
         // if both propose the same name, the change must still need two fixes.
         final h = RoadNameHysteresis();
@@ -241,12 +222,10 @@ void main() {
           ),
           isTrue,
         );
+      })();
 
-    })();
-
-
-    // ---- case: alternating names every fix are never accepted ----
-    (() {
+      // ---- case: alternating names every fix are never accepted ----
+      (() {
         // The 2026-09-22 18:05 pattern at the Hoàng Hoa Thám flyover: 28
         // oscillations. Each name is proposed by both writers on its own fix.
         final h = RoadNameHysteresis();
@@ -269,47 +248,36 @@ void main() {
           t = t.add(const Duration(milliseconds: 1000));
         }
         expect(changes, 0);
-
-    })();
+      })();
     });
-
   });
   group('postedLimitMatchesName', () {
-
     test('4 cases', () {
-    // ---- case: accepts the segment whose street we are displaying ----
-    (() {
+      // ---- case: accepts the segment whose street we are displaying ----
+      (() {
         expect(postedLimitMatchesName('Lũy Bán Bích', 'Lũy Bán Bích'), isTrue);
         expect(postedLimitMatchesName('Luy Ban Bich', 'Lũy Bán Bích'), isTrue);
+      })();
 
-    })();
-
-
-    // ---- case: rejects a crossing street\'s value ----
-    (() {
+      // ---- case: rejects a crossing street\'s value ----
+      (() {
         // 17:40:16 of the 2026-09-21 drive: the display said Lũy Bán Bích while
         // the winning segment was the crossing Độc Lập (50 km/h).
         expect(postedLimitMatchesName('Độc Lập', 'Lũy Bán Bích'), isFalse);
         expect(postedLimitMatchesName('Lũy Bán Bích', 'Thống Nhất'), isFalse);
+      })();
 
-    })();
-
-
-    // ---- case: an unnamed segment carries no evidence, so it is allowed ----
-    (() {
+      // ---- case: an unnamed segment carries no evidence, so it is allowed ----
+      (() {
         expect(postedLimitMatchesName(null, 'Lũy Bán Bích'), isTrue);
         expect(postedLimitMatchesName('', 'Lũy Bán Bích'), isTrue);
+      })();
 
-    })();
-
-
-    // ---- case: an unnamed displayed road is not overruled ----
-    (() {
+      // ---- case: an unnamed displayed road is not overruled ----
+      (() {
         expect(postedLimitMatchesName('Độc Lập', ''), isTrue);
-
-    })();
+      })();
     });
-
   });
 
   group('vetoStreetFor — only a route-confirmed name may veto the layer', () {
@@ -375,11 +343,7 @@ void main() {
         'Lũy Bán Bích',
       );
       expect(
-        vetoStreetFor(
-          osmName: '',
-          shownName: 'Ấp Bắc',
-          routeNames: const {},
-        ),
+        vetoStreetFor(osmName: '', shownName: 'Ấp Bắc', routeNames: const {}),
         'Ấp Bắc',
       );
       expect(
@@ -393,7 +357,8 @@ void main() {
     // The same class gates the road's class/limit on an unchanged name, with an
     // EXACT signature comparator — see `_gateValue` in nav_gps.dart and the
     // 2026-10-11 report "when in intersection we have speed jumping".
-    bool Function(String, String) exact() => (a, b) => a == b;
+    bool Function(String, String) exact() =>
+        (a, b) => a == b;
 
     test('3 cases', () {
       // ---- case: a one-fix class flip is never published ----
@@ -456,11 +421,7 @@ void main() {
         // pending value change.
         final h = RoadNameHysteresis();
         expect(
-          h.accept(
-            current: 'Cộng Hòa',
-            candidate: 'Cộng Hoà',
-            movedM: 5,
-          ),
+          h.accept(current: 'Cộng Hòa', candidate: 'Cộng Hoà', movedM: 5),
           isFalse,
           reason: 'default comparator folds them',
         );
@@ -476,6 +437,35 @@ void main() {
         );
         expect(v.confirmations, 1, reason: 'exact comparator saw a change');
       })();
+    });
+  });
+
+  group('spokenRoadName', () {
+    String name(String live, String route, {bool off = false}) =>
+        spokenRoadName(
+          live: live,
+          routeCurrent: route,
+          routeNames: [route, 'Quốc lộ 1 cũ'],
+          offRoute: off,
+        );
+
+    test('a name the route does not know gives way to the route', () {
+      expect(name('Phan Bội Châu', 'Đường Nam Liên'), 'Đường Nam Liên');
+    });
+
+    test('the live name wins while the route knows it', () {
+      // the step flipped early: still on the road before the turn
+      expect(name('Quốc lộ 1 cũ', 'Đường Nam Liên'), 'Quốc lộ 1 cũ');
+      expect(name('Nam Liên', 'Đường Nam Liên'), 'Nam Liên');
+    });
+
+    test('one source only, or off the route: what there is', () {
+      expect(name('', 'Đường Nam Liên'), 'Đường Nam Liên');
+      expect(name('Phan Bội Châu', ''), 'Phan Bội Châu');
+      expect(
+        name('Phan Bội Châu', 'Đường Nam Liên', off: true),
+        'Phan Bội Châu',
+      );
     });
   });
 }

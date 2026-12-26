@@ -48,6 +48,25 @@ String pickRoadName({
   return candidate; // neither is on the route: trust the match
 }
 
+/// The name of the road the car is ON, as told to the driver.
+///
+/// [live] is the matched segment's name (the chip's source) and normally wins:
+/// the route's step flips a little early or late at a turn. But a name the
+/// route does not know at all, here or just ahead, contradicts what the driver
+/// was told a moment ago: Waze calls the road at Vinh airport "Phan Bội Châu",
+/// the route turned into "Đường Nam Liên" and the next callout said "đi trên
+/// Phan Bội Châu" (2026-12-26). Then the route's own name is used.
+String spokenRoadName({
+  required String live,
+  required String routeCurrent,
+  required Iterable<String> routeNames,
+  bool offRoute = false,
+}) {
+  if (live.isEmpty) return routeCurrent;
+  if (routeCurrent.isEmpty || offRoute) return live;
+  return routeNames.any((n) => sameRoad(n, live)) ? live : routeCurrent;
+}
+
 /// True when two names are the SAME spelling of the same road: identical keys,
 /// so only case, diacritics, punctuation and spacing differ.
 ///
@@ -135,10 +154,7 @@ bool layerLimitMatchesNames({
 /// posted limit was dropped: measured on the 1,686 km QL1A fixture, the dial
 /// read '-' on all 84,532 fixes while the offline segment pack held 60 under the
 /// car. Blank slots are dropped for the same reason.
-Set<String> routeRoadNames(
-  Iterable<String?> slots, {
-  String placeholder = '',
-}) {
+Set<String> routeRoadNames(Iterable<String?> slots, {String placeholder = ''}) {
   final out = <String>{};
   for (final s in slots) {
     final t = (s ?? '').trim();
@@ -259,7 +275,10 @@ String vetoStreetFor({
   required Iterable<String> routeNames,
   String routeCurrent = '',
 }) {
-  final names = [for (final n in routeNames) if (n.trim().isNotEmpty) n];
+  final names = [
+    for (final n in routeNames)
+      if (n.trim().isNotEmpty) n,
+  ];
   if (names.isEmpty) {
     return osmName.trim().isNotEmpty ? osmName : shownName;
   }

@@ -4,6 +4,13 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.5.1 — 2026-12-26 (build 4032)
+
+- **"Đi trên …" names the road the route is on.** Where the Waze layer has
+  another name for it, one the route does not know, the callout contradicted the
+  turn just announced ("rẽ trái vào Đường Nam Liên", then "đi trên Phan Bội
+  Châu").
+
 ## 1.5.0 — 2026-12-26 (build 4031)
 
 - **Guidance can be spoken by the HL365 display**, street names included.
