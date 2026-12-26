@@ -161,6 +161,13 @@ void main() {
   });
 
   group('buildMapRouteFrame', () {
+    test('an empty route starts at 0,0 (= trip over, clears the board)', () {
+      final f = buildMapRouteFrame(const []);
+      expect(f[2], mapTypeRoute);
+      expect(f.sublist(8, 16), everyElement(0));
+    });
+
+
 
     test('3 cases', () {
     // ---- case: round-trips points through the firmware decoder ----

@@ -15,7 +15,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:navbridge/core/latest_frame_queue.dart';
-import 'package:navbridge/core/map_protocol.dart' show mapTypeWeather;
+import 'package:navbridge/core/map_protocol.dart'
+    show buildMapRouteFrame, mapTypeWeather;
 
 /// Link state exposed to the UI (decoupled from flutter_blue_plus types).
 enum ClockLink { off, connecting, connected }
@@ -340,6 +341,14 @@ class BleMapClock {
   Future<bool> sendFrame(Uint8List frame) async {
     if (_write == null) return false;
     return _queue.add(frame);
+  }
+
+  /// Tell the board that no trip runs any more (cancelled or closed): an empty
+  /// route. Frames of the old trip still waiting would bring it back — drop them.
+  Future<bool> sendTripEnd() async {
+    if (_write == null) return false;
+    _queue.clear();
+    return _queue.add(buildMapRouteFrame(const []));
   }
 
   late final LatestFrameQueue _queue = LatestFrameQueue(_writeFrame);

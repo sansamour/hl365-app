@@ -4,6 +4,11 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.3.3 — 2026-12-26 (build 4025)
+
+- **Cancelling a trip clears the display at once.** The board got no word that
+  the trip was over and kept showing it. The app now sends an empty route.
+
 ## 1.3.2 — 2026-12-26 (build 4024)
 
 - **Android: navigation no longer crashes on start.** `build.gradle.kts` still

@@ -980,6 +980,7 @@ extension _NavNavigation on _NavigationPageState {
       _signDedupe.reset();
     });
     unawaited(_refreshRouteCameras()); // route cleared → layer empties
+    unawaited(_mapClock.sendTripEnd()); // ESP display: drop the trip now
     _offRouteSince = null;
     _gpsWindow.clear();
     _stopWeather();
