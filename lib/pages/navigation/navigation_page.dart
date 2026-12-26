@@ -1826,10 +1826,6 @@ class _NavigationPageState extends State<NavigationPage>
       simAnnouncementSink ??= (a) => debugPrint('ANNOUNCE: $a');
     }
     TripReplay.revision.addListener(_onSimRevision);
-    // Auto-show the floating speed/limit widget if the user left it enabled —
-    // it runs in its own engine and keeps working over other apps when this
-    // app is backgrounded. Best-effort; a missing permission just no-ops.
-    if (overlayEnabled) unawaited(startOverlay());
     // Load saved quick destinations (home / work) for one-tap navigation.
     unawaited(QuickPlaces.instance.load());
     // Load the recent-search history so tapping the search field offers the
@@ -1959,6 +1955,15 @@ class _NavigationPageState extends State<NavigationPage>
       wakeWord = s.wakeWord;
       overlayLayout = s.overlayLayout;
       overlayScale = s.overlayScale;
+      // Auto-show the floating speed/limit widget if the user left it enabled —
+      // it runs in its own engine and keeps working over other apps when this
+      // app is backgrounded. Here, not in initState: the saved value is only
+      // known now (it was never read back, so the bubble was gone after every
+      // restart and the next save wrote "off").
+      overlayEnabled = s.overlayEnabled;
+      if (overlayEnabled && !kIsWeb && !PipService.isIOS) {
+        unawaited(startOverlay());
+      }
       bleAutoConnect = kIsWeb ? false : s.bleAutoConnect;
       lastBleMac = s.lastBleMac;
       lastBleName = s.lastBleName;

@@ -17,10 +17,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:navbridge/core/settings.dart';
+import 'package:navbridge/overlay/edge_tuck.dart';
 import 'package:navbridge/services/offline_cameras.dart';
 import 'package:navbridge/services/offline_road_signs.dart';
 import 'package:navbridge/services/offline_router.dart';
 import 'package:navbridge/services/offline_speed_limits.dart';
+import 'package:navbridge/services/overlay_widget.dart' show overlaySizeDpFor;
 import 'package:navbridge/services/overpass.dart';
 import 'package:navbridge/ui/limit_source.dart';
 import 'package:navbridge/ui/sign_icons.dart';
@@ -79,6 +81,12 @@ class _OverlayAppState extends State<OverlayApp> {
   /// Scale multiplier (0.8 to 1.5, default 1.0).
   double _scale = 1.0;
 
+  /// Tucked away: only a small tab shows at this edge of the screen.
+  TuckSide _tucked = TuckSide.none;
+
+  /// Where the window was when the finger came down / after it was placed.
+  OverlayPosition? _placedAt;
+
   /// Auto-hidden: the main app pushed "hidden" when the map is zoomed out
   /// below ~z15 or the rain-radar / weather-satellite layer is on.
   bool _hidden = false;
@@ -134,6 +142,7 @@ class _OverlayAppState extends State<OverlayApp> {
       if (!mounted) return;
       _lastMsgAt = DateTime.now();
       setState(() {
+        final look = (_layout, _scale);
         _hidden = m['hidden'] == true;
         _navigating = m['navigating'] == true;
         _mIconCode = m['mIcon'] as int?;
@@ -184,6 +193,7 @@ class _OverlayAppState extends State<OverlayApp> {
         }
         final s = m['scale'];
         if (s is num) _scale = s.toDouble().clamp(0.8, 2.0);
+        if (look != (_layout, _scale)) unawaited(_fitWindow());
       });
       if (_hidden) {
         _stopGps();
@@ -192,6 +202,72 @@ class _OverlayAppState extends State<OverlayApp> {
       }
       _announceNearby();
     });
+  }
+
+  /// The window's size follows its content (dp). Only this engine can do it: the
+  /// plugin listens for `resizeOverlay` on the overlay's own channel.
+  Future<void> _fitWindow() async {
+    final (w, h) = _tucked == TuckSide.none
+        ? overlaySizeDpFor(_layout, scale: _scale)
+        : (kTabWidth * _scale, kTabHeight * _scale);
+    try {
+      await FlutterOverlayWindow.resizeOverlay(w.round(), h.round(), true);
+    } catch (e) {
+      debugPrint('OVERLAY: resize failed: $e');
+    }
+  }
+
+  /// The finger let go: a tap on the tab opens the bubble, a drag over the edge
+  /// tucks it away, anything else leaves it fully on the screen.
+  Future<void> _settle() async {
+    try {
+      final pos = await FlutterOverlayWindow.getOverlayPosition();
+      final before = _placedAt;
+      if (!mounted) return;
+      final display = View.of(context).display;
+      final screen = display.size / display.devicePixelRatio;
+      final (w, h) = overlaySizeDpFor(_layout, scale: _scale);
+      final moved =
+          before == null ||
+          (pos.x - before.x).abs() > 4 ||
+          (pos.y - before.y).abs() > 4;
+      final BubblePlace to;
+      if (!moved) {
+        if (_tucked == TuckSide.none) return;
+        to = BubblePlace(
+          TuckSide.none,
+          _tucked == TuckSide.right ? 0 : screen.width - w,
+          pos.y.clamp(0, math.max(0, screen.height - h)).toDouble(),
+        );
+      } else {
+        to = placeAfterDrag(
+          was: _tucked,
+          x: pos.x,
+          y: pos.y,
+          width: w,
+          height: h,
+          screenWidth: screen.width,
+          screenHeight: screen.height,
+          scale: _scale,
+        );
+      }
+      if (to.side != _tucked) {
+        debugPrint('OVERLAY: bubble ${to.side.name}');
+        setState(() => _tucked = to.side);
+        await _fitWindow();
+      }
+      final at = OverlayPosition(to.x.roundToDouble(), to.y.roundToDouble());
+      await FlutterOverlayWindow.moveOverlay(at);
+      _placedAt = at;
+    } catch (e) {
+      debugPrint('OVERLAY: settle failed: $e');
+    }
+  }
+
+  Future<void> _noteStart() async {
+    try {
+      _placedAt = await FlutterOverlayWindow.getOverlayPosition();
+    } catch (_) {}
   }
 
   /// Speak the nearest camera / sign once, so the floating widget announces
@@ -460,35 +536,114 @@ class _OverlayAppState extends State<OverlayApp> {
 
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Material(
-        color: Colors.transparent,
-        child: Align(
-          alignment: Alignment.topRight,
-          child: Transform.scale(
-            scale: _scale,
-            alignment: Alignment.topRight,
-            child: isDial
-                ? _buildDial()
-                : Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xF216181F),
-                      borderRadius: BorderRadius.circular(
-                        isHorizontal ? 22 : 28,
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        width: 1.0,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x66000000),
-                          blurRadius: 12,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: isHorizontal ? _buildHorizontal() : _buildVertical(),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => unawaited(_noteStart()),
+        onPointerUp: (_) => unawaited(_settle()),
+        onPointerCancel: (_) => unawaited(_settle()),
+        child: _tucked != TuckSide.none
+            ? _buildTab()
+            : Material(
+                color: Colors.transparent,
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: Transform.scale(
+                    scale: _scale,
+                    alignment: Alignment.topRight,
+                    child: isDial
+                        ? _buildDial()
+                        : Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xF216181F),
+                              borderRadius: BorderRadius.circular(
+                                isHorizontal ? 22 : 28,
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                width: 1.0,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x66000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: isHorizontal
+                                ? _buildHorizontal()
+                                : _buildVertical(),
+                          ),
                   ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  /// The bubble tucked into the edge: speed, limit and a hint to pull it out.
+  /// Red while over the limit, like the bubble itself.
+  Widget _buildTab() {
+    final limit = _limit ?? 0;
+    final over = limit > 0 && _kmh > limit;
+    final right = _tucked == TuckSide.right;
+    const r = Radius.circular(16);
+    return Material(
+      color: Colors.transparent,
+      child: SizedBox.expand(
+        child: FittedBox(
+          child: Container(
+            width: kTabWidth,
+            height: kTabHeight,
+            decoration: BoxDecoration(
+              color: over ? const Color(0xF2D93025) : const Color(0xF216181F),
+              borderRadius: right
+                  ? const BorderRadius.horizontal(left: r)
+                  : const BorderRadius.horizontal(right: r),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                Text(
+                  '${_kmh.round()}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    height: 1,
+                  ),
+                ),
+                if (limit > 0)
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFD93025),
+                        width: 3,
+                      ),
+                    ),
+                    child: Text(
+                      '$limit',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: limit > 99 ? 10 : 12,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                Icon(
+                  right ? Icons.chevron_left : Icons.chevron_right,
+                  color: Colors.white70,
+                  size: 20,
+                ),
+              ],
+            ),
           ),
         ),
       ),

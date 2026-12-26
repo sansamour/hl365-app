@@ -85,25 +85,8 @@ const List<OverlayLayoutDef> kOverlayLayouts = [
   return (82 * s, 260 * s);
 }
 
-/// Resize an ALREADY-SHOWN floating widget to a layout's size (physical px).
-/// No-op when the overlay isn't running. Stays draggable.
-Future<void> resizeOverlayForLayout(String id, {double? scale}) async {
-  final (w, h) = overlaySizeDpFor(id, scale: scale);
-  final views = WidgetsBinding.instance.platformDispatcher.views;
-  final dpr = views.isEmpty ? 1.0 : views.first.devicePixelRatio;
-  try {
-    await FlutterOverlayWindow.resizeOverlay(
-      (w * dpr).round(),
-      (h * dpr).round(),
-      true, // keep dragging enabled
-    );
-  } catch (_) {
-    // Not shown / permission missing — ignore.
-  }
-}
-
-/// Push a NEW layout + scale to the RUNNING overlay engine and resize its
-/// window to match — called the instant the user picks one in Settings →
+/// Push a NEW layout + scale to the RUNNING overlay engine, which resizes its
+/// window to match (the plugin only takes that from there) — called the instant the user picks one in Settings →
 /// "Tùy chọn bong bóng nổi".
 ///
 /// Without this, the bubble keeps rendering the OLD layout at the OLD window
@@ -121,7 +104,6 @@ Future<void> pushOverlayLayout(String id, {required double scale}) async {
   } catch (_) {
     // Overlay not running — nothing to push.
   }
-  await resizeOverlayForLayout(id, scale: scale);
 }
 
 /// Show the floating widget: draggable, auto-sticks to the right edge.

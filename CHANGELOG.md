@@ -4,6 +4,18 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.6.0 — 2026-12-26 (build 4033)
+
+- **Android: the floating bubble tucks into the edge.** Pushed over the left or
+  right edge it becomes a small tab with speed and limit; a tap or a pull opens
+  it again.
+- The bubble's window takes the size of a layout chosen while it is open: the
+  request went to the wrong engine and was lost.
+- **The bubble comes back when the app is opened again.** The saved switch was
+  written but never read.
+- **No street name from kilometres back.** When the online lookup failed, the
+  last street found anywhere was used; it is now dropped after 150 m.
+
 ## 1.5.1 — 2026-12-26 (build 4032)
 
 - **"Đi trên …" names the road the route is on.** Where the Waze layer has

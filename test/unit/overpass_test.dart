@@ -95,18 +95,10 @@ void main() {
       expect(statutoryLimit('residential', vehicle: 'motorbike'), 50);
       // …but a divided / one-way ≥2-lane through road outside town gets 70.
       expect(
-        statutoryLimit(
-          'primary',
-          vehicle: 'motorbike',
-          oneway: true,
-          lanes: 2,
-        ),
+        statutoryLimit('primary', vehicle: 'motorbike', oneway: true, lanes: 2),
         70,
       );
-      expect(
-        statutoryLimit('trunk', vehicle: 'motorbike', divided: true),
-        70,
-      );
+      expect(statutoryLimit('trunk', vehicle: 'motorbike', divided: true), 70);
       expect(
         statutoryLimit('secondary', vehicle: 'motorbike'),
         60, // two-way
@@ -540,7 +532,8 @@ void main() {
         expect(
           inTown.speedLimit,
           60,
-          reason: 'Waze 70 is not a legal town limit; it proves the road is '
+          reason:
+              'Waze 70 is not a legal town limit; it proves the road is '
               'outside the built-up area, so the two-way mô tô limit is 60',
         );
         final rural = applyPostedLayer(
@@ -582,7 +575,8 @@ void main() {
             inTown: true,
           ).speedLimit,
           70,
-          reason: 'Waze 70 is illegal in town; it proves the road is rural '
+          reason:
+              'Waze 70 is illegal in town; it proves the road is rural '
               'and divided, so the mô tô ceiling is 70',
         );
         // Falling back to the road's own flag keeps the old behaviour.
@@ -692,19 +686,27 @@ void main() {
       // residential way is 50 in the rural table too, so only `src` moved.
       expect(field.src, srcClass);
       expect(field.speedLimit, 50);
-      expect(statutoryRoad(
-        name: 'x',
-        highway: 'secondary',
-        label: 'secondary',
-        vehicle: 'motorbike',
-      ).speedLimit, 60, reason: 'secondary ngoài KĐDC = 60');
-      expect(statutoryRoad(
-        name: 'x',
-        highway: 'secondary',
-        label: 'secondary',
-        vehicle: 'motorbike',
-        urban: true,
-      ).speedLimit, 50, reason: 'secondary trong KĐDC (hai chiều) = 50');
+      expect(
+        statutoryRoad(
+          name: 'x',
+          highway: 'secondary',
+          label: 'secondary',
+          vehicle: 'motorbike',
+        ).speedLimit,
+        60,
+        reason: 'secondary ngoài KĐDC = 60',
+      );
+      expect(
+        statutoryRoad(
+          name: 'x',
+          highway: 'secondary',
+          label: 'secondary',
+          vehicle: 'motorbike',
+          urban: true,
+        ).speedLimit,
+        50,
+        reason: 'secondary trong KĐDC (hai chiều) = 50',
+      );
 
       // The form's provenance rides along, so the layer cannot re-clamp this
       // road with a two-way assumption it was never told (see formIsKnown).
@@ -724,20 +726,35 @@ void main() {
   });
 
   group('parseOneway / parseLanes', () {
-    test('onewayFromCarAccess: the graph\'s per-direction access IS the form', () {
-      // Values verified against the SHIPPED graph with tools/ProbeOneway.java
-      // (Lũy Bán Bích / Trường Chinh / Trần Quốc Hoàn = true/false; Đường 30
-      // Tháng 4 / Cách Mạng / Âu Cơ = true/true).
-      expect(onewayFromCarAccess(forward: true, backward: true), isFalse,
-          reason: 'both directions open = hai chiều');
-      expect(onewayFromCarAccess(forward: true, backward: false), isTrue,
-          reason: 'Lũy Bán Bích: one carriageway of a đường đôi');
-      expect(onewayFromCarAccess(forward: false, backward: true), isTrue);
-      expect(onewayFromCarAccess(forward: false, backward: false), isNull,
-          reason: 'not a road the car may use → form unknown');
-      expect(onewayFromCarAccess(), isNull,
-          reason: 'a graph without the encoded value must stay unknown');
-    });
+    test(
+      'onewayFromCarAccess: the graph\'s per-direction access IS the form',
+      () {
+        // Values verified against the SHIPPED graph with tools/ProbeOneway.java
+        // (Lũy Bán Bích / Trường Chinh / Trần Quốc Hoàn = true/false; Đường 30
+        // Tháng 4 / Cách Mạng / Âu Cơ = true/true).
+        expect(
+          onewayFromCarAccess(forward: true, backward: true),
+          isFalse,
+          reason: 'both directions open = hai chiều',
+        );
+        expect(
+          onewayFromCarAccess(forward: true, backward: false),
+          isTrue,
+          reason: 'Lũy Bán Bích: one carriageway of a đường đôi',
+        );
+        expect(onewayFromCarAccess(forward: false, backward: true), isTrue);
+        expect(
+          onewayFromCarAccess(forward: false, backward: false),
+          isNull,
+          reason: 'not a road the car may use → form unknown',
+        );
+        expect(
+          onewayFromCarAccess(),
+          isNull,
+          reason: 'a graph without the encoded value must stay unknown',
+        );
+      },
+    );
 
     test('the form the graph supplies now decides the in-town ceiling', () {
       // The point of the whole exercise: with the form genuinely known, a
@@ -900,5 +917,11 @@ void main() {
       expect(effectiveLimit('residential', vehicle: 'car', oneway: true), 60);
       expect(effectiveLimit('residential', vehicle: 'car', oneway: false), 50);
     });
+  });
+
+  test('a road found far away is not taken for the one under the car', () {
+    expect(lastRoadStillHolds(40), isTrue);
+    expect(lastRoadStillHolds(6000), isFalse);
+    expect(lastRoadStillHolds(double.infinity), isFalse);
   });
 }

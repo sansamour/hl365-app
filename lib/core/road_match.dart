@@ -48,23 +48,28 @@ String pickRoadName({
   return candidate; // neither is on the route: trust the match
 }
 
-/// The name of the road the car is ON, as told to the driver.
+/// The name of the road the car is ON, as told to the driver; '' = say none.
 ///
 /// [live] is the matched segment's name (the chip's source) and normally wins:
 /// the route's step flips a little early or late at a turn. But a name the
-/// route does not know at all, here or just ahead, contradicts what the driver
-/// was told a moment ago: Waze calls the road at Vinh airport "Phan Bội Châu",
-/// the route turned into "Đường Nam Liên" and the next callout said "đi trên
-/// Phan Bội Châu" (2026-12-26). Then the route's own name is used.
+/// route does not know here or just ahead ([routeNames]) contradicts what the
+/// driver was told a moment ago — "rẽ trái vào Đường Nam Liên", then "đi trên
+/// Phan Bội Châu" (2026-12-26). Then the route's own name is used, or none:
+/// also when [live] is a street of another part of the route ([allNames]).
 String spokenRoadName({
   required String live,
   required String routeCurrent,
   required Iterable<String> routeNames,
+  Iterable<String> allNames = const [],
   bool offRoute = false,
 }) {
   if (live.isEmpty) return routeCurrent;
-  if (routeCurrent.isEmpty || offRoute) return live;
-  return routeNames.any((n) => sameRoad(n, live)) ? live : routeCurrent;
+  if (offRoute || routeNames.any((n) => sameRoad(n, live))) return live;
+  if (routeCurrent.isNotEmpty) return routeCurrent;
+  if (routeNames.isNotEmpty || allNames.any((n) => sameRoad(n, live))) {
+    return '';
+  }
+  return live;
 }
 
 /// True when two names are the SAME spelling of the same road: identical keys,

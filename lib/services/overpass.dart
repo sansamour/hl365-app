@@ -966,9 +966,13 @@ class _Cache {
 
 final _Cache _cache = _Cache();
 
+/// May a road found [metersAway] still be taken for the one under the car?
+bool lastRoadStillHolds(double metersAway) => metersAway < 150;
+
 /// Fetch the road under [pos]. Reuses the cached result while the fix is
 /// within ~25 m of the last query (a road is ~10 m wide, so that means we are
-/// still on the same road). Returns the last known value on failure.
+/// still on the same road). On failure the last value if it was found nearby
+/// ([lastRoadStillHolds]), else null.
 /// [vehicle] selects the statutory fallback (car/motorbike/truck). OSM
 /// `maxspeed` is a CAR-oriented tag: for a car it IS the posted limit; for
 /// motorbikes / trucks it only tightens the vehicle's statutory class
@@ -978,10 +982,14 @@ Future<RoadInfo?> fetchRoadInfo(
   String vehicle = 'car',
   double? heading,
 }) async {
-  final cached = _cache.last;
-  if (cached != null && _cache.at != null) {
-    if (distanceMeters(pos, _cache.at!) < 25) return cached;
-  }
+  // ⭐ On failure only what was found NEAR here. It used to be the last result
+  // wherever that was: with the servers not answering, the street of the start
+  // ("Phan Bội Châu", at Vinh station) was announced at the airport, 6 km on.
+  final away = _cache.at == null
+      ? double.infinity
+      : distanceMeters(pos, _cache.at!);
+  final cached = lastRoadStillHolds(away) ? _cache.last : null;
+  if (cached != null && away < 25) return cached;
 
   final query =
       '[out:json][timeout:10];'

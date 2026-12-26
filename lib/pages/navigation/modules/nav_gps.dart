@@ -1088,7 +1088,7 @@ extension _NavGps on _NavigationPageState {
         vehicle: vehicleType,
         heading: _heading,
       );
-      if (!mounted || r == null) return;
+      if (!mounted || r == null || _leftBehind(pos)) return;
       // Same rule as the graph path: the posted layer is applied BEFORE the
       // road is published, so the limit never lags a road change.
       final merged = await _withPostedLayer(r, pos);
@@ -1343,6 +1343,13 @@ extension _NavGps on _NavigationPageState {
     }
   }
 
+  /// The network answered so late that the car is no longer where it was asked
+  /// for (three servers, 12 s each).
+  bool _leftBehind(LatLng asked) {
+    final cur = _current;
+    return cur != null && !lastRoadStillHolds(distanceMeters(asked, cur));
+  }
+
   /// Background speed-limit correction: re-fetch road info from OSM (which
   /// reads the real `maxspeed` tag when tagged) and overwrite the limit the
   /// offline graph only estimated via the statutory class default. Best-effort
@@ -1356,7 +1363,9 @@ extension _NavGps on _NavigationPageState {
         vehicle: vehicleType,
         heading: _heading,
       );
-      if (mounted && r != null) _publishRoad(r, at: pos);
+      if (mounted && r != null && !_leftBehind(pos)) {
+        _publishRoad(r, at: pos);
+      }
     } catch (_) {
       // keep the current (graph/statutory) value
     } finally {

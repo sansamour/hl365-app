@@ -459,9 +459,20 @@ void main() {
       expect(name('Nam Liên', 'Đường Nam Liên'), 'Nam Liên');
     });
 
+    test('an unnamed step: no name rather than one from elsewhere', () {
+      String unnamed(String live, List<String> ahead) => spokenRoadName(
+        live: live,
+        routeCurrent: '',
+        routeNames: ahead,
+        allNames: const ['Phan Bội Châu', 'Nguyễn Trãi', 'Đường Nam Liên'],
+      );
+      expect(unnamed('Nguyễn Trãi', const ['Đường Nam Liên']), '');
+      expect(unnamed('Nguyễn Trãi', const []), ''); // the last, unnamed stretch
+      expect(unnamed('Lê Lợi', const []), 'Lê Lợi');
+    });
+
     test('one source only, or off the route: what there is', () {
       expect(name('', 'Đường Nam Liên'), 'Đường Nam Liên');
-      expect(name('Phan Bội Châu', ''), 'Phan Bội Châu');
       expect(
         name('Phan Bội Châu', 'Đường Nam Liên', off: true),
         'Phan Bội Châu',

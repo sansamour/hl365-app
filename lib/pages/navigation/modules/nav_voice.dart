@@ -785,6 +785,7 @@ extension _NavVoice on _NavigationPageState {
       live: liveRoad,
       routeCurrent: engineName,
       routeNames: _routeEvidence(),
+      allNames: [for (final s in _route?.steps ?? const []) s.name],
       offRoute: _offRouteSince != null,
     );
     // The street we turn INTO: the engine's step name, or the one resolved

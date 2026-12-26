@@ -175,7 +175,8 @@ class _OverlaySettingsPageState extends State<OverlaySettingsPage> {
                   _overlayOn
                       ? 'Cửa sổ nhỏ nổi trên mọi ứng dụng (như Waze Mod): '
                             'tốc độ hiện tại + giới hạn thật + camera gần nhất — '
-                            'dùng được khi chạy Google Maps/Waze khác.'
+                            'dùng được khi chạy Google Maps/Waze khác. '
+                            'Kéo sang mép màn hình để thu gọn, chạm để mở lại.'
                       : 'Hiện widget tốc độ/giới hạn nổi trên các ứng dụng khác '
                             '(cần quyền "hiển thị trên ứng dụng khác").',
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),

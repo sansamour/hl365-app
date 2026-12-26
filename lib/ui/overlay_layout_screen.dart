@@ -59,14 +59,14 @@ class _OverlayLayoutScreenState extends State<OverlayLayoutScreen> {
     if (_sel == id) return;
     setState(() => _sel = id);
     overlayLayout = id;
-    unawaited(resizeOverlayForLayout(id, scale: _scale));
+    unawaited(pushOverlayLayout(id, scale: _scale));
     unawaited(syncOverlayState(zoom: 17, radarOn: false, satelliteOn: false));
   }
 
   void _onScaleChanged(double val) {
     setState(() => _scale = val);
     overlayScale = val;
-    unawaited(resizeOverlayForLayout(_sel, scale: val));
+    unawaited(pushOverlayLayout(_sel, scale: val));
     unawaited(syncOverlayState(zoom: 17, radarOn: false, satelliteOn: false));
   }
 
