@@ -183,6 +183,7 @@ final class FloatingChannel: NSObject {
     case "isInPip":
       result(w.isActive)
     case "enter":
+      w.setShape(args["aspect"] as? String)
       w.start(result)
     case "setAutoEnter":
       w.setAuto(args["active"] as? Bool ?? false)
@@ -191,7 +192,8 @@ final class FloatingChannel: NSObject {
       w.update(args)
       result(nil)
     case "setAspect":
-      result(nil)  // one shape on iPhone
+      w.setShape(args["aspect"] as? String)
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -227,7 +229,12 @@ final class FloatingChannel: NSObject {
 final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate,
   AVPictureInPictureSampleBufferPlaybackDelegate
 {
-  private static let size = CGSize(width: 640, height: 360)
+  /// Upright (360 x 640) or lying (640 x 360): the window takes the shape of
+  /// the picture, also while it is open.
+  private var upright = false
+  private var size: CGSize {
+    upright ? CGSize(width: 360, height: 640) : CGSize(width: 640, height: 360)
+  }
 
   private let video = AVSampleBufferDisplayLayer()
   private let host = UIView(frame: CGRect(x: 0, y: 0, width: 240, height: 135))
@@ -287,6 +294,20 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate,
       if isActive { pip?.stopPictureInPicture() } else { rest() }
     }
     pip?.canStartPictureInPictureAutomaticallyFromInline = on
+  }
+
+  func setShape(_ aspect: String?) {
+    let u = aspect == "portrait"
+    guard u != upright else { return }
+    upright = u
+    let c = host.center
+    host.bounds = CGRect(x: 0, y: 0, width: u ? 135 : 240, height: u ? 240 : 135)
+    host.center = c
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    video.frame = host.bounds
+    CATransaction.commit()
+    if timer != nil { render() }
   }
 
   func start(_ result: @escaping FlutterResult) {
@@ -428,8 +449,8 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate,
   // MARK: drawing
 
   private func render() {
-    let w = Int(Self.size.width)
-    let h = Int(Self.size.height)
+    let w = Int(size.width)
+    let h = Int(size.height)
     let attrs: [String: Any] = [
       kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
       kCVPixelBufferCGImageCompatibilityKey as String: true,
@@ -489,8 +510,10 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate,
 
   private func draw() {
     Self.rgb(0x202124).setFill()
-    UIRectFill(CGRect(origin: .zero, size: Self.size))
-    if let m = maneuver {
+    UIRectFill(CGRect(origin: .zero, size: size))
+    if upright {
+      drawUpright()
+    } else if let m = maneuver {
       Self.rgb(0x0B6E4F).setFill()
       UIRectFill(CGRect(x: 0, y: 0, width: 640, height: 200))
       symbol(Self.arrow(m), CGRect(x: 24, y: 34, width: 132, height: 132), .white)
@@ -510,6 +533,31 @@ final class FloatingWindow: NSObject, AVPictureInPictureControllerDelegate,
       limitSign(CGRect(x: 372, y: 40, width: 200, height: 200), number: 90)
       if let cam = camera {
         cameraLine(cam, CGRect(x: 372, y: 262, width: 250, height: 58))
+      }
+    }
+  }
+
+  private func drawUpright() {
+    if let m = maneuver {
+      Self.rgb(0x0B6E4F).setFill()
+      UIRectFill(CGRect(x: 0, y: 0, width: 360, height: 292))
+      symbol(Self.arrow(m), CGRect(x: 115, y: 18, width: 130, height: 112), .white)
+      text(distance, CGRect(x: 10, y: 134, width: 340, height: 78), 64, .bold, .white, .center)
+      text(street, CGRect(x: 10, y: 212, width: 340, height: 76), 30, .semibold, .white, .center)
+      speedBox(CGRect(x: 14, y: 308, width: 186, height: 142), number: 86, unit: 28)
+      limitSign(CGRect(x: 214, y: 313, width: 132, height: 132), number: 58)
+      if let cam = camera {
+        cameraLine(cam, CGRect(x: 84, y: 464, width: 262, height: 50))
+      }
+      text(remaining, CGRect(x: 10, y: 520, width: 340, height: 54), 44, .bold, .white, .center)
+      text(
+        arrival, CGRect(x: 10, y: 578, width: 340, height: 46), 36, .medium, Self.rgb(0xBDC1C6),
+        .center)
+    } else {
+      speedBox(CGRect(x: 24, y: 28, width: 312, height: 270), number: 160, unit: 44)
+      limitSign(CGRect(x: 80, y: 322, width: 200, height: 200), number: 90)
+      if let cam = camera {
+        cameraLine(cam, CGRect(x: 74, y: 554, width: 270, height: 58))
       }
     }
   }

@@ -4,6 +4,11 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.4.1 — 2026-12-26 (build 4030)
+
+- **iPhone: the floating window can stand upright.** Tuỳ chọn → Cửa sổ nổi asks
+  for lying or upright; also in Settings → Bong bóng nổi → Kiểu khung.
+
 ## 1.4.0 — 2026-12-26 (build 4029)
 
 - **iPhone: floating window over other apps** (iOS 15+). iOS lets no app draw

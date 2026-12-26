@@ -69,6 +69,8 @@ import 'package:navbridge/core/settings.dart';
 import 'package:navbridge/core/sign_limit.dart';
 import 'package:navbridge/pages/settings/settings_save.dart'
     show saveAllSettings;
+import 'package:navbridge/pages/settings/settings_widgets.dart'
+    show FloatingShapeChoice;
 import 'package:navbridge/services/quick_places.dart';
 import 'package:navbridge/services/osm_api.dart';
 import 'package:navbridge/services/search_history.dart';

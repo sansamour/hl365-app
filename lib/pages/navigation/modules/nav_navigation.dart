@@ -941,9 +941,41 @@ extension _NavNavigation on _NavigationPageState {
     }
   }
 
+  /// iPhone: which shape the floating window opens in (the last one is marked).
+  Future<String?> _askFloatingShape() => showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: Colors.white,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Mở cửa sổ nổi kiểu nào?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            FloatingShapeChoice(
+              aspect: pipAspect,
+              onPick: (a) => Navigator.of(ctx).pop(a),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   /// Manual PiP entry (the nav-controls PiP button). No-op / toast on devices
   /// that don't support it.
   Future<void> _enterPip() async {
+    if (PipService.isIOS) {
+      final shape = await _askFloatingShape();
+      if (shape == null || !mounted) return;
+      pipAspect = shape;
+      unawaited(saveAllSettings());
+    }
     final ok = await PipService.instance.enter(aspect: pipAspect);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

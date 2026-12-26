@@ -100,10 +100,12 @@ class _OverlaySettingsPageState extends State<OverlaySettingsPage> {
       _pipAspect = v;
     });
     unawaited(saveAllSettings());
+    // iPhone: reshapes the window even while it is open.
+    if (PipService.isIOS) unawaited(PipService.instance.setAspect(v));
   }
 
   Future<void> _openFloating() async {
-    final ok = await PipService.instance.enter();
+    final ok = await PipService.instance.enter(aspect: pipAspect);
     if (ok || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -139,6 +141,11 @@ class _OverlaySettingsPageState extends State<OverlaySettingsPage> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 14),
+        const SettingsSection('Kiểu khung'),
+        SettingsCard(
+          child: FloatingShapeChoice(aspect: _pipAspect, onPick: _setPipAspect),
         ),
       ],
     );

@@ -125,6 +125,48 @@ class SettingsChoice extends StatelessWidget {
   }
 }
 
+/// iPhone floating window: lying or upright. Used in Settings and when the
+/// window is opened from the navigation menu.
+class FloatingShapeChoice extends StatelessWidget {
+  const FloatingShapeChoice({
+    super.key,
+    required this.aspect,
+    required this.onPick,
+  });
+
+  /// The stored `pipAspect`; anything but 'portrait' is the lying shape.
+  final String aspect;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final upright = aspect == 'portrait';
+    return Row(
+      children: [
+        Expanded(
+          child: SettingsChoice(
+            label: 'Nằm ngang',
+            subtitle: 'Thấp, ít che bên dưới',
+            icon: Icons.crop_landscape,
+            selected: !upright,
+            onTap: () => onPick('landscape'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SettingsChoice(
+            label: 'Nằm dọc',
+            subtitle: 'Hẹp, xếp từ trên xuống',
+            icon: Icons.crop_portrait,
+            selected: upright,
+            onTap: () => onPick('portrait'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Tappable row used on the settings hub to open a group page.
 class SettingsLinkTile extends StatelessWidget {
   const SettingsLinkTile({
