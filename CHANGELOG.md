@@ -4,6 +4,18 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.3.5 — 2026-12-26 (build 4027)
+
+- **iPhone: camera and sign icons stay on the road.** While the map followed the
+  car they moved along with it for seconds: MapLibre on iOS reports the follow
+  steps only as "idle", and the icons were re-placed only on "move". Their
+  positions were also divided by the pixel ratio, which iOS had already done.
+
+## 1.3.4 — 2026-12-26 (build 4026)
+
+- **The display gets the speed the app shows.** It was sent the raw GPS speed,
+  which in a simulated drive is that of the parked phone (1 km/h instead of 58).
+
 ## 1.3.3 — 2026-12-26 (build 4025)
 
 - **Cancelling a trip clears the display at once.** The board got no word that

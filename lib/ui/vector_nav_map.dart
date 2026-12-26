@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -1222,10 +1223,18 @@ class _VectorNavMapState extends State<VectorNavMap>
 
   /// All four CARTO subdomains, with `{s}` expanded to real hosts for MapLibre.
   List<String> _carto(String style) => [
-    appendCartoApiKey('https://a.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png'),
-    appendCartoApiKey('https://b.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png'),
-    appendCartoApiKey('https://c.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png'),
-    appendCartoApiKey('https://d.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png'),
+    appendCartoApiKey(
+      'https://a.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png',
+    ),
+    appendCartoApiKey(
+      'https://b.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png',
+    ),
+    appendCartoApiKey(
+      'https://c.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png',
+    ),
+    appendCartoApiKey(
+      'https://d.basemaps.cartocdn.com/$style/{z}/{x}/{y}@2x.png',
+    ),
   ];
 
   /// Real dark-map theme for the vector style (used when [widget.nightMode]).
@@ -1620,7 +1629,7 @@ class _VectorNavMapState extends State<VectorNavMap>
       }
       return;
     }
-    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final dpr = _screenPxPerPoint();
     try {
       final pts = await ctrl.toScreenLocationBatch([
         for (final p in pois) LatLng(p.lat, p.lng),
@@ -1664,7 +1673,7 @@ class _VectorNavMapState extends State<VectorNavMap>
       }
       return;
     }
-    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final dpr = _screenPxPerPoint();
     try {
       final pts = await ctrl.toScreenLocationBatch([
         for (final p in pois) LatLng(p.lat, p.lng),
@@ -1831,12 +1840,11 @@ class _VectorNavMapState extends State<VectorNavMap>
     // frame, and reprojecting that often is wasted work on a low-end phone.
     final now = DateTime.now();
     if (_lastCameraProject != null &&
-        now.difference(_lastCameraProject!) <
-            const Duration(milliseconds: 250)) {
+        now.difference(_lastCameraProject!) < _iconThrottle) {
       return;
     }
     _lastCameraProject = now;
-    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final dpr = _screenPxPerPoint();
     final list = <({OfflineCamera cam, Offset pos})>[];
     try {
       final pts = await ctrl.toScreenLocationBatch([
@@ -1969,11 +1977,11 @@ class _VectorNavMapState extends State<VectorNavMap>
     // real-image sign layer at most ~4 Hz keeps the low-end phone smooth.
     final now = DateTime.now();
     if (_lastSignProject != null &&
-        now.difference(_lastSignProject!) < const Duration(milliseconds: 250)) {
+        now.difference(_lastSignProject!) < _iconThrottle) {
       return;
     }
     _lastSignProject = now;
-    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final dpr = _screenPxPerPoint();
     // Project to screen. `toScreenLocationBatch` can throw as a WHOLE (e.g.
     // while the style is still loading, or if a single point is invalid), and
     // the old `catch (_) {}` then silently dropped EVERY sign — so a transient
@@ -2467,6 +2475,10 @@ class _VectorNavMapState extends State<VectorNavMap>
       unawaited(_updateCarScreen());
       return;
     }
+    // iPhone: MapLibre reports an instant `moveCamera` (= every follow step)
+    // only as "idle", never as "move", so nothing re-projected the overlays
+    // and the camera / sign icons travelled along with the car.
+    if (_isIOS && cam != null) _onCamMove(cam);
     final last = _lastFollowCam;
     if (last == null || !_hasPosition) return;
     if (cam == null) return;
@@ -2494,6 +2506,21 @@ class _VectorNavMapState extends State<VectorNavMap>
   /// Throttle for the heading-up camera-bearing diagnostic ([_onCamTick]).
   DateTime _lastBearingLog = DateTime.fromMillisecondsSinceEpoch(0);
 
+  static final bool _isIOS =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Icon layers: ~4 Hz on Android (low-end phones), ~10 Hz on iPhone.
+  static final Duration _iconThrottle = Duration(
+    milliseconds: _isIOS ? 90 : 250,
+  );
+
+  /// Divider that turns a `toScreenLocation` result into Flutter's logical
+  /// pixels (see [screenPxPerPoint]).
+  double _screenPxPerPoint() => screenPxPerPoint(
+    isIOS: _isIOS,
+    devicePixelRatio: MediaQuery.of(context).devicePixelRatio,
+  );
+
   void _onCamMove(CameraPosition cam) {
     if (widget.current == null || _controller == null) return;
     final now = DateTime.now();
@@ -2515,7 +2542,7 @@ class _VectorNavMapState extends State<VectorNavMap>
     unawaited(_projectCameraOverlays()); // camera PNGs glued to map
     try {
       final size = MediaQuery.of(context).size;
-      final dpr = MediaQuery.of(context).devicePixelRatio;
+      final dpr = _screenPxPerPoint();
       // Car arrow.
       final p = await ctrl.toScreenLocation(LatLng(c.latitude, c.longitude));
       if (!mounted) return;

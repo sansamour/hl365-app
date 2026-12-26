@@ -5,6 +5,14 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
+/// What to divide a MapLibre `toScreenLocation` result by to get logical pixels.
+/// Android answers in physical pixels; iOS (`convert(_:toPointTo:)`) already in
+/// points, where dividing again put every icon at 1/2 or 1/3 of its place.
+double screenPxPerPoint({
+  required bool isIOS,
+  required double devicePixelRatio,
+}) => isIOS ? 1.0 : devicePixelRatio;
+
 /// Ease [current] degrees toward [target] by [dtS] seconds — shortest way round
 /// the 0/360 wrap. [tau] ≈ time constant (0.25 s ≈ a 90° turn in half a second).
 double easeBearingDeg(

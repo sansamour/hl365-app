@@ -426,7 +426,11 @@ extension _NavNavigation on _NavigationPageState {
           buildMapPosFrame(
             lat: cur.latitude,
             lon: cur.longitude,
-            spd: (_lastSpeedMps * 3.6).round().clamp(0, 255),
+            // The speed the app's own dial shows (in a simulated drive the
+            // raw GPS speed is that of the parked phone).
+            spd: nav.speedMps.isFinite
+                ? (nav.speedMps * 3.6).round().clamp(0, 255)
+                : 0,
             hdg: _routeBearing.round() % 360,
             speedLimit: _effectiveSpeedLimit,
           ),

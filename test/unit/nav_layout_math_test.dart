@@ -4,6 +4,11 @@ import 'package:navbridge/ui/nav_layout_math.dart';
 /// The bearing glide (wrap-around, no overshoot) and the "park the sign beside
 /// the road" marker fan — cheap to get wrong, invisible in a screenshot.
 void main() {
+  test('screen positions: Android in physical pixels, iPhone in points', () {
+    expect(screenPxPerPoint(isIOS: false, devicePixelRatio: 2), 2);
+    expect(screenPxPerPoint(isIOS: true, devicePixelRatio: 2), 1);
+  });
+
   group('carPuckRotationDeg', () {
     test(
       'heading-up offsets the arrow from the route-ahead camera bearing',
