@@ -310,6 +310,10 @@ class _NavigationPageState extends State<NavigationPage>
   RouteProfile _routeProfile = RouteProfile.car; // road type for routing
   NavProgress? _progress;
   StreamSubscription<Position>? _gpsSub;
+
+  /// iPhone: [_gpsSub] was opened so that it goes on while another app is in
+  /// front (see [_syncBackgroundGps]).
+  bool _gpsInBackground = false;
   StreamSubscription<ClockLink>? _mapClockSub;
   StreamSubscription<String>? _mapGpsSub;
   StreamSubscription<Uint8List>? _mapGpsFrameSub;
@@ -871,7 +875,8 @@ class _NavigationPageState extends State<NavigationPage>
         'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
     'carto-light':
         'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-    'carto-dark': 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+    'carto-dark':
+        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
     'topo': 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
     'esri':
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -1569,6 +1574,23 @@ class _NavigationPageState extends State<NavigationPage>
       speedKmh: speedKmh,
       signs: signChips.isEmpty ? null : signChips,
     );
+    if (PipService.isIOS) {
+      unawaited(
+        PipService.instance.update(
+          floatingWindowData(
+            speedKmh: speedKmh,
+            limit: limit,
+            cameraMeters: cameraMeters,
+            iconCode: nav?.iconCode,
+            turnMeters: nav?.meter ?? 0,
+            street: nav?.nextText ?? '',
+            remainingMeters: nav?.remainingMeters ?? 0,
+            etaHour: nav?.etaHour ?? 0,
+            etaMinute: nav?.etaMinute ?? 0,
+          ),
+        ),
+      );
+    }
   }
 
   /// The SINGLE sign the floating widget shows — the sign NEAREST ON THE
@@ -1815,6 +1837,7 @@ class _NavigationPageState extends State<NavigationPage>
     PipService.instance.init();
     PipService.instance.isPipMode.addListener(_onPipChanged);
     PipService.instance.isMultiWindow.addListener(_onMultiWindowChanged);
+    PipService.instance.isFloating.addListener(_syncBackgroundGps);
 
     // Open the map centered on the driver's current/last-known place (from
     // the last GPS fix), not the fixed HCMC fallback.
@@ -2017,6 +2040,7 @@ class _NavigationPageState extends State<NavigationPage>
     }
     PipService.instance.isPipMode.removeListener(_onPipChanged);
     PipService.instance.isMultiWindow.removeListener(_onMultiWindowChanged);
+    PipService.instance.isFloating.removeListener(_syncBackgroundGps);
     _vmFollow.removeListener(_syncOverlayVisibility);
     _debounce?.cancel();
     _offlineBannerTimer?.cancel();

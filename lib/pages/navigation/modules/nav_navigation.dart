@@ -667,6 +667,7 @@ extension _NavNavigation on _NavigationPageState {
       unawaited(NavForegroundService.instance.start());
       unawaited(PipService.instance.setAspect(pipAspect));
       unawaited(PipService.instance.setAutoEnter(true));
+      _syncBackgroundGps();
       if (mounted) setNavState(() {});
       return;
     }
@@ -709,6 +710,7 @@ extension _NavNavigation on _NavigationPageState {
     // Sync the configured window shape first so auto-enter uses it too.
     unawaited(PipService.instance.setAspect(pipAspect));
     unawaited(PipService.instance.setAutoEnter(true));
+    _syncBackgroundGps();
     if (mounted) setNavState(() {});
   }
 
@@ -767,6 +769,10 @@ extension _NavNavigation on _NavigationPageState {
     unawaited(WakelockPlus.enable());
     unawaited(NavForegroundService.instance.start());
     unawaited(PipService.instance.setAspect(pipAspect));
+    if (PipService.isIOS) {
+      unawaited(PipService.instance.setAutoEnter(true));
+      _syncBackgroundGps();
+    }
     debugPrint(
       'SIM: simulation START (route ${engine.route.distance.round()}m'
       '${track == null ? '' : ', fed ${track.length} synthesised GPS fixes '
@@ -834,6 +840,8 @@ extension _NavNavigation on _NavigationPageState {
       // the arrow kept the parked phone's heading for the whole drive.
       if (_simulating) _headingFilter.update(null, pos);
       _handleNav(pos, speedMps: 16);
+      // Real fixes, which normally feed the floating widget, are ignored.
+      unawaited(_syncOverlayVisibility());
       // Kalman noise demo (logged to logcat every ~4 s).
       final sf = noiseSim.next();
       noiseKf.update(
@@ -1000,6 +1008,7 @@ extension _NavNavigation on _NavigationPageState {
     // PiP (Part C): no auto-PiP while browsing, and leave the small window if
     // nav ends while it's open.
     unawaited(PipService.instance.setAutoEnter(false));
+    _syncBackgroundGps();
     PipService.instance.isPipMode.value = false;
     if (mounted) setNavState(() => _pipActive = false);
     await _finishTrip(); // save the recorded trip

@@ -4,6 +4,17 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.4.0 — 2026-12-26 (build 4029)
+
+- **iPhone: floating window over other apps** (iOS 15+). iOS lets no app draw
+  over another one, so it is a picture-in-picture window with speed, posted
+  limit, nearest camera and the next turn. It opens by itself when the app is
+  left during a trip, or from Settings → Bong bóng nổi.
+- **iPhone: guidance goes on while another app is in front.** The GPS stream was
+  opened with Android settings, without background updates, so the fixes stopped
+  — for the external display too.
+- The floating widget also moves in a simulated drive.
+
 ## 1.3.6 — 2026-12-26 (build 4028)
 
 - **The car arrow follows the road in a simulated drive.** Real fixes are

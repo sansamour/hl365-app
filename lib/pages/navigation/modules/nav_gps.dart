@@ -57,6 +57,34 @@ extension _NavGps on _NavigationPageState {
     return true;
   }
 
+  /// iPhone stops the fixes the moment another app comes to the front unless
+  /// the stream was opened with background updates. Ask for them only while a
+  /// trip runs or the floating window is open, not while just browsing.
+  void _syncBackgroundGps() {
+    if (!mounted || !PipService.isIOS || _gpsSub == null) return;
+    if (_wantBackgroundGps != _gpsInBackground) _startGps();
+  }
+
+  bool get _wantBackgroundGps =>
+      navigationActive || PipService.instance.isFloating.value;
+
+  LocationSettings _gpsSettings() {
+    if (!PipService.isIOS) {
+      return AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+        intervalDuration: const Duration(milliseconds: 1000),
+      );
+    }
+    return AppleSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 0,
+      activityType: ActivityType.automotiveNavigation,
+      showBackgroundLocationIndicator: _gpsInBackground,
+      allowBackgroundLocationUpdates: _gpsInBackground,
+    );
+  }
+
   void _startGps() {
     _gpsSub?.cancel();
     if (TripReplay.armed) {
@@ -73,14 +101,9 @@ extension _NavGps on _NavigationPageState {
     // itel and is what made the GPS feel laggy at launch. The 1 Hz stream
     // then takes over.
     unawaited(_seedGpsFix());
-    _gpsSub =
-        Geolocator.getPositionStream(
-          locationSettings: AndroidSettings(
-            accuracy: LocationAccuracy.high,
-            distanceFilter: 0,
-            intervalDuration: const Duration(milliseconds: 1000),
-          ),
-        ).listen(
+    _gpsInBackground = _wantBackgroundGps;
+    _gpsSub = Geolocator.getPositionStream(locationSettings: _gpsSettings())
+        .listen(
           _onGpsFix,
           onError: (Object e) {
             if (e is LocationServiceDisabledException) {

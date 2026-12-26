@@ -12,6 +12,7 @@ import 'package:navbridge/services/offline_tiles.dart' show pipAspect;
 import 'package:navbridge/services/overlay_visibility.dart'
     show overlayEnabled, overlayLayout, overlayScale;
 import 'package:navbridge/services/overlay_widget.dart';
+import 'package:navbridge/services/pip_service.dart';
 import 'package:navbridge/ui/overlay_layout_screen.dart';
 import 'package:navbridge/ui/widgets.dart';
 
@@ -101,8 +102,51 @@ class _OverlaySettingsPageState extends State<OverlaySettingsPage> {
     unawaited(saveAllSettings());
   }
 
+  Future<void> _openFloating() async {
+    final ok = await PipService.instance.enter();
+    if (ok || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Chưa mở được cửa sổ nổi (cần iOS 15 trở lên).'),
+      ),
+    );
+  }
+
+  /// iPhone lets no app draw over others: only the picture-in-picture window.
+  Widget _buildIOS() {
+    return SettingsPage(
+      title: 'Bong bóng nổi',
+      children: [
+        const SettingsSection('Cửa sổ nổi'),
+        SettingsCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cửa sổ nhỏ nổi trên ứng dụng khác: tốc độ, biển giới hạn, '
+                'camera gần nhất và chỗ rẽ sắp tới.\n\n'
+                'Đang chỉ đường thì chỉ cần ra màn hình chính, cửa sổ tự hiện. '
+                'Muốn dùng khi không chỉ đường (ví dụ đang mở Google Maps) thì '
+                'bấm nút dưới đây rồi chuyển sang ứng dụng kia.\n\n'
+                'Mở lại HL365 thì cửa sổ tự đóng.',
+                style: TextStyle(fontSize: 13, color: Colors.grey[800]),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _openFloating,
+                icon: const Icon(Icons.picture_in_picture_alt),
+                label: const Text('Mở cửa sổ nổi'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (PipService.isIOS) return _buildIOS();
     return SettingsPage(
       title: 'Bong bóng nổi',
       children: [
@@ -115,11 +159,7 @@ class _OverlaySettingsPageState extends State<OverlaySettingsPage> {
                 value: _overlayOn,
                 onChanged: _setOverlay,
                 activeThumbColor: kAppBlue,
-                secondary: const Icon(
-                  Icons.speed,
-                  color: kAppBlue,
-                  size: 22,
-                ),
+                secondary: const Icon(Icons.speed, color: kAppBlue, size: 22),
                 title: const Text(
                   'Widget nổi tốc độ / giới hạn',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),

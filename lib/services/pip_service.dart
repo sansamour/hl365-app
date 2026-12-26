@@ -12,6 +12,40 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'package:navbridge/core/map_protocol.dart' show mapManeuverIdForIcon;
+import 'package:navbridge/core/nav_protocol.dart' show formatDistance;
+
+/// What the iPhone floating window shows (drawn natively, see
+/// ios/Runner/AppDelegate.swift). Without a trip only speed, limit and camera.
+Map<String, Object?> floatingWindowData({
+  required double speedKmh,
+  int limit = 0,
+  List<int> cameraMeters = const [],
+  int? iconCode,
+  int turnMeters = 0,
+  String street = '',
+  double remainingMeters = 0,
+  int etaHour = 0,
+  int etaMinute = 0,
+}) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final nearest = cameraMeters.isEmpty
+      ? null
+      : cameraMeters.reduce((a, b) => a < b ? a : b);
+  return {
+    'kmh': speedKmh.isFinite ? speedKmh.round().clamp(0, 999) : null,
+    'limit': limit > 0 ? limit : null,
+    'camera': nearest == null ? null : formatDistance(nearest),
+    if (iconCode != null) ...{
+      'maneuver': mapManeuverIdForIcon(iconCode),
+      'distance': formatDistance(turnMeters),
+      'street': street,
+      'remaining': formatDistance(remainingMeters),
+      'arrival': 'đến ${two(etaHour)}:${two(etaMinute)}',
+    },
+  };
+}
+
 class PipService {
   PipService._();
   static final PipService instance = PipService._();
@@ -31,6 +65,20 @@ class PipService {
   /// window.
   final ValueNotifier<bool> isMultiWindow = ValueNotifier(false);
 
+  static bool get isIOS =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// iPhone: the floating window is open. Unlike [isPipMode] the app's own
+  /// screen keeps its full layout, because the window is drawn separately.
+  final ValueNotifier<bool> isFloating = ValueNotifier(false);
+
+  /// iPhone: new content for the floating window, ~1 Hz.
+  Future<void> update(Map<String, Object?> data) async {
+    try {
+      await _channel.invokeMethod('update', data);
+    } catch (_) {}
+  }
+
   /// Whether the device supports PiP (Android 8+, hardware feature). Cached
   /// after the first check.
   bool? _supported;
@@ -47,6 +95,8 @@ class PipService {
         isPipMode.value = active ?? false;
       } else if (call.method == 'onMultiWindowChanged') {
         isMultiWindow.value = active ?? false;
+      } else if (call.method == 'onFloatingChanged') {
+        isFloating.value = active ?? false;
       }
     });
   }
