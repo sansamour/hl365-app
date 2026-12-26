@@ -5,12 +5,20 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:navbridge/core/settings.dart'
-    show voiceBoostMax, ttsVoiceName, ttsSpeechRate, voicePackRate, ttsPitch,
-        voicePack, voiceAnnouncements;
+    show
+        voiceBoostMax,
+        ttsVoiceName,
+        ttsSpeechRate,
+        voicePackRate,
+        ttsPitch,
+        voicePack,
+        voiceAnnouncements,
+        voiceOutput;
 import 'package:navbridge/pages/settings/settings_save.dart';
 import 'package:navbridge/pages/settings/settings_widgets.dart';
 import 'package:navbridge/services/offline_tiles.dart'
     show ridingMode, voiceVolume, wakeWord;
+import 'package:navbridge/services/display_voice.dart';
 import 'package:navbridge/services/sound_alerts.dart';
 import 'package:navbridge/services/voice_guide.dart';
 import 'package:navbridge/ui/widgets.dart';
@@ -31,6 +39,7 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
   double _ttsPitch = 1.0;
   String _ttsVoiceName = '';
   String _voicePack = '';
+  String _voiceOutput = 'phone';
   final _wakeWordCtrl = TextEditingController();
 
   @override
@@ -44,6 +53,7 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
     _ttsPitch = ttsPitch;
     _ttsVoiceName = ttsVoiceName;
     _voicePack = voicePack;
+    _voiceOutput = voiceOutput;
     _wakeWordCtrl.text = wakeWord;
   }
 
@@ -65,6 +75,17 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
     // next thing the driver hears is silence (same reason [setVoiceMuted]
     // stops the engine when it mutes).
     if (!v) await VoiceGuide.instance.stop();
+  }
+
+  /// Where guidance is spoken: phone, HL365 display or both.
+  Future<void> _setVoiceOutput(String v) async {
+    await VoiceGuide.instance.stop(); // nothing goes on in the old place
+    setState(() {
+      _voiceOutput = v;
+      voiceOutput = v;
+    });
+    await saveAllSettings();
+    await DisplayVoice.instance.applyOutput();
   }
 
   /// Riding mode: tune voice recognition for a moving motorbike — short-
@@ -202,10 +223,7 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
                     for (final v in group)
                       ListTile(
                         dense: true,
-                        leading: const Icon(
-                          Icons.record_voice_over,
-                          size: 20,
-                        ),
+                        leading: const Icon(Icons.record_voice_over, size: 20),
                         title: Text(
                           (v['name'] ?? v['identifier'] ?? 'Giọng nói')
                               .toString(),
@@ -384,6 +402,41 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
         ),
         const SizedBox(height: 14),
 
+        const SettingsSection('Phát giọng ở đâu'),
+        SettingsCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  for (final (id, label, sub, icon) in const [
+                    ('phone', 'Điện thoại', 'Loa máy này', Icons.smartphone),
+                    ('display', 'HL365', 'Loa màn hình', Icons.speaker),
+                    ('both', 'Cả hai', 'Hai máy cùng đọc', Icons.speaker_group),
+                  ]) ...[
+                    Expanded(
+                      child: SettingsChoice(
+                        label: label,
+                        subtitle: sub,
+                        icon: icon,
+                        selected: _voiceOutput == id,
+                        onTap: () => _setVoiceOutput(id),
+                      ),
+                    ),
+                    if (id != 'both') const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'HL365 cần đang kết nối Bluetooth và có phần mềm mới. '
+                'Khi chưa kết nối thì điện thoại tự đọc.',
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         const SettingsSection('Đọc chỉ đường'),
         SettingsCard(
           child: Column(
@@ -536,7 +589,11 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.graphic_eq, color: kAppBlue, size: 22),
+                leading: const Icon(
+                  Icons.graphic_eq,
+                  color: kAppBlue,
+                  size: 22,
+                ),
                 title: const Text(
                   'Giọng đọc sẵn',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -547,7 +604,10 @@ class _VoiceSettingsPageState extends State<VoiceSettingsPage> {
                 ),
                 trailing: Text(
                   kVoicePacks
-                      .firstWhere((p) => p.id == _voicePack, orElse: () => kVoicePacks.first)
+                      .firstWhere(
+                        (p) => p.id == _voicePack,
+                        orElse: () => kVoicePacks.first,
+                      )
                       .label
                       .split(' — ')
                       .first,

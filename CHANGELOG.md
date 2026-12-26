@@ -4,6 +4,13 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.5.0 — 2026-12-26 (build 4031)
+
+- **Guidance can be spoken by the HL365 display**, street names included.
+  Settings → Giọng nói → Phát giọng ở đâu: phone, HL365 or both. The display
+  keeps every sentence on its card, so each has to be sent only once.
+- Frames for a display that speaks go out without waiting for an answer to each.
+
 ## 1.4.1 — 2026-12-26 (build 4030)
 
 - **iPhone: the floating window can stand upright.** Tuỳ chọn → Cửa sổ nổi asks

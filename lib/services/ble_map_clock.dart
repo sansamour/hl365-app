@@ -17,6 +17,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:navbridge/core/latest_frame_queue.dart';
 import 'package:navbridge/core/map_protocol.dart'
     show buildMapRouteFrame, mapTypeWeather;
+import 'package:navbridge/core/voice_frames.dart' show VoiceLink;
 
 /// Link state exposed to the UI (decoupled from flutter_blue_plus types).
 enum ClockLink { off, connecting, connected }
@@ -49,7 +50,7 @@ abstract final class MapDisplayGatt {
   static const List<String> acceptedNames = ['NAV-OSM', 'NAVMAP'];
 }
 
-class BleMapClock {
+class BleMapClock implements VoiceLink {
   BluetoothDevice? _device;
   BluetoothCharacteristic? _write;
   BluetoothCharacteristic? _weatherWrite;
@@ -351,13 +352,56 @@ class BleMapClock {
     return _queue.add(buildMapRouteFrame(const []));
   }
 
+  // ---- spoken guidance on the display (display_voice.dart) ----
+
+  /// The board's banner says whether it takes sound.
+  @override
+  bool get canSpeak => isConnected && hello.contains('voice1');
+
+  @override
+  int get voiceFrameSize => ((_device?.mtuNow ?? 23) - 3).clamp(20, 500);
+
+  @override
+  Future<bool> sendVoice(Uint8List frame, {bool first = false}) async =>
+      _write != null && await _queue.addBulk(frame, first: first);
+
+  @override
+  void dropVoice() => _queue.clearBulk();
+
+  @override
+  Future<void> fastLink(bool on) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _device?.requestConnectionPriority(
+        connectionPriorityRequest: on
+            ? ConnectionPriority.high
+            : ConnectionPriority.balanced,
+      );
+    } catch (e) {
+      debugPrint('[MAP] connection priority: $e');
+    }
+  }
+
+  @override
+  Future<List<int>?> readReply() async {
+    try {
+      return await _write?.read(timeout: 3);
+    } catch (e) {
+      debugPrint('[MAP] read reply failed: $e');
+      return null;
+    }
+  }
+
   late final LatestFrameQueue _queue = LatestFrameQueue(_writeFrame);
 
   Future<bool> _writeFrame(Uint8List frame) async {
     final weather = _weatherWrite;
+    // Both characteristics feed the same parser on HL365, and the weather one
+    // takes writes without response: several per connection event instead of one
+    // per two. A board that speaks (`voice1`) gets everything there.
     if (weather != null &&
         frame.length > 2 &&
-        frame[2] == mapTypeWeather &&
+        (frame[2] == mapTypeWeather || canSpeak) &&
         await _writeTo(weather, frame)) {
       return true;
     }

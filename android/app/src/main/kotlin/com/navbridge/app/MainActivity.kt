@@ -7,6 +7,9 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
@@ -57,6 +60,126 @@ class MainActivity : FlutterActivity() {
         if (p != null) {
             try { p.stop() } catch (_: Throwable) {}
             try { p.release() } catch (_: Throwable) {}
+        }
+    }
+
+    /// 16 kHz mono 16-bit sound -> Opus packets of 20 ms, each after its length
+    /// (u16 little-endian). Null when the phone has no encoder (before Android 10).
+    private fun encodeOpus(pcm: ByteArray): ByteArray? {
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 16000, 1)
+        format.setInteger(MediaFormat.KEY_BIT_RATE, 16000)
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            // whole packets, plus one for what the encoder holds back
+            val input = pcm.copyOf((pcm.size / 640 + 2) * 640)
+            val out = java.io.ByteArrayOutputStream()
+            val info = MediaCodec.BufferInfo()
+            var at = 0
+            var fed = false
+            val limit = android.os.SystemClock.elapsedRealtime() + 4000
+            while (android.os.SystemClock.elapsedRealtime() < limit) {
+                if (!fed) {
+                    val i = codec.dequeueInputBuffer(2000)
+                    if (i >= 0) {
+                        val b = codec.getInputBuffer(i)!!
+                        val n = minOf(b.remaining() / 640 * 640, input.size - at)
+                        b.put(input, at, n)
+                        val us = at / 2 * 1000000L / 16000
+                        at += n
+                        fed = at >= input.size
+                        codec.queueInputBuffer(
+                            i, 0, n, us, if (fed) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
+                        )
+                    }
+                }
+                val o = codec.dequeueOutputBuffer(info, 2000)
+                if (o >= 0) {
+                    if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        val part = ByteArray(info.size)
+                        codec.getOutputBuffer(o)!!.apply { position(info.offset); get(part) }
+                        out.write(part.size and 0xFF)
+                        out.write(part.size shr 8)
+                        out.write(part)
+                    }
+                    codec.releaseOutputBuffer(o, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return out.toByteArray()
+                }
+            }
+            return null
+        } finally {
+            try { codec.stop() } catch (_: Throwable) {}
+            codec.release()
+        }
+    }
+
+    /// A bundled clip or a file (TTS output) as uncompressed mono 16-bit sound, for
+    /// the HL365 display: {"rate": Int, "pcm": ByteArray little-endian}.
+    private fun decodeSound(asset: String?, path: String?): Map<String, Any>? {
+        val ex = MediaExtractor()
+        var codec: MediaCodec? = null
+        try {
+            if (asset != null) {
+                val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
+                assets.openFd(key).use { ex.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            } else {
+                ex.setDataSource(path ?: return null)
+            }
+            val track = (0 until ex.trackCount).firstOrNull {
+                ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: return null
+            ex.selectTrack(track)
+            val format = ex.getTrackFormat(track)
+            var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            val out = java.io.ByteArrayOutputStream()
+            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            codec.configure(format, null, null, 0)
+            codec.start()
+            val info = MediaCodec.BufferInfo()
+            var fed = false
+            val limit = android.os.SystemClock.elapsedRealtime() + 7000
+            while (android.os.SystemClock.elapsedRealtime() < limit) {
+                if (!fed) {
+                    val i = codec.dequeueInputBuffer(5000)
+                    if (i >= 0) {
+                        val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
+                        if (n < 0) {
+                            codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            fed = true
+                        } else {
+                            codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0)
+                            ex.advance()
+                        }
+                    }
+                }
+                val o = codec.dequeueOutputBuffer(info, 5000)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    rate = codec.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = codec.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                } else if (o >= 0) {
+                    val part = ByteArray(info.size)
+                    codec.getOutputBuffer(o)!!.apply { position(info.offset); get(part) }
+                    out.write(part)
+                    codec.releaseOutputBuffer(o, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                }
+            }
+            var pcm = out.toByteArray()
+            if (channels > 1) { // first channel only
+                val mono = ByteArray(pcm.size / (2 * channels) * 2)
+                for (i in 0 until mono.size / 2) {
+                    mono[2 * i] = pcm[2 * channels * i]
+                    mono[2 * i + 1] = pcm[2 * channels * i + 1]
+                }
+                pcm = mono
+            }
+            return mapOf("rate" to rate, "pcm" to pcm)
+        } finally {
+            try { codec?.stop() } catch (_: Throwable) {}
+            try { codec?.release() } catch (_: Throwable) {}
+            ex.release()
         }
     }
 
@@ -232,6 +355,25 @@ class MainActivity : FlutterActivity() {
                     // Interrupt the current voice clip (priority preemption).
                     // Any Dart caller waiting on it is completed so the queue
                     // can move on instead of hanging forever.
+                    "decode" -> {
+                        val asset = call.argument<String>("asset")
+                        val path = call.argument<String>("path")
+                        Thread {
+                            val r = try { decodeSound(asset, path) } catch (e: Throwable) {
+                                android.util.Log.w("VOICE", "decode failed: $e"); null
+                            }
+                            runOnUiThread { result.success(r) }
+                        }.start()
+                    }
+                    "opus" -> {
+                        val pcm = call.argument<ByteArray>("pcm")
+                        Thread {
+                            val r = try { pcm?.let { encodeOpus(it) } } catch (e: Throwable) {
+                                android.util.Log.w("VOICE", "opus failed: $e"); null
+                            }
+                            runOnUiThread { result.success(r) }
+                        }.start()
+                    }
                     "stopAsset" -> {
                         stopActivePlayer()
                         val pending = pendingWaitResult

@@ -13,7 +13,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show max, sin, cos, atan2, sqrt, pow;
+import 'dart:math' show max, min, sin, cos, atan2, sqrt, pow;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -30,6 +30,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:navbridge/services/ble_map_clock.dart';
 import 'package:navbridge/services/ble_auto_connect.dart';
+import 'package:navbridge/services/display_voice.dart';
 import 'package:navbridge/ui/device_picker.dart';
 import 'package:navbridge/services/elevation.dart';
 import 'package:navbridge/services/nav_clock.dart';
@@ -316,6 +317,9 @@ class _NavigationPageState extends State<NavigationPage>
   /// iPhone: [_gpsSub] was opened so that it goes on while another app is in
   /// front (see [_syncBackgroundGps]).
   bool _gpsInBackground = false;
+
+  /// Throttle of [_prepareManeuver].
+  DateTime? _lastPrepareAt;
   StreamSubscription<ClockLink>? _mapClockSub;
   StreamSubscription<String>? _mapGpsSub;
   StreamSubscription<Uint8List>? _mapGpsFrameSub;
@@ -1870,6 +1874,7 @@ class _NavigationPageState extends State<NavigationPage>
           };
         });
       });
+      DisplayVoice.instance.attach(_mapClock);
       _mapGpsSub = _mapClock.gpsNmeaStream.listen(_onEspNmea);
       _mapGpsFrameSub = _mapClock.gpsFrameStream.listen(_onEspGpsFrame);
     }

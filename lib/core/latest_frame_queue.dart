@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:typed_data';
 
 class _Waiting {
@@ -30,6 +31,11 @@ class LatestFrameQueue {
   final Map<int, _Waiting> _waiting = {};
   bool _busy = false;
 
+  /// Frames that must ALL arrive, in order (sound for the display). They take
+  /// four turns for every turn of the ones above, so neither side starves.
+  final Queue<_Waiting> _bulk = Queue();
+  int _bulkTurns = 0;
+
   /// Frames waiting (not counting the one in flight).
   int get length => _waiting.length;
 
@@ -47,10 +53,37 @@ class LatestFrameQueue {
     return item.done.future;
   }
 
+  /// Queue [frame] behind the other bulk frames, or [first] of them. False when
+  /// it was dropped.
+  Future<bool> addBulk(Uint8List frame, {bool first = false}) {
+    final item = _Waiting(frame);
+    first ? _bulk.addFirst(item) : _bulk.add(item);
+    if (!_busy) unawaited(_drain());
+    return item.done.future;
+  }
+
+  void clearBulk() {
+    final items = _bulk.toList();
+    _bulk.clear();
+    for (final w in items) {
+      w.done.complete(false);
+    }
+  }
+
+  _Waiting _next() {
+    if (_bulk.isNotEmpty && (_waiting.isEmpty || _bulkTurns < 4)) {
+      _bulkTurns++;
+      return _bulk.removeFirst();
+    }
+    _bulkTurns = 0;
+    return _waiting.remove(_waiting.keys.first)!;
+  }
+
   /// Forget everything that waits (link lost / closed).
   void clear() {
     final items = _waiting.values.toList();
     _waiting.clear();
+    clearBulk();
     for (final w in items) {
       w.done.complete(false);
     }
@@ -58,9 +91,8 @@ class LatestFrameQueue {
 
   Future<void> _drain() async {
     _busy = true;
-    while (_waiting.isNotEmpty) {
-      final type = _waiting.keys.first;
-      final item = _waiting.remove(type)!;
+    while (_waiting.isNotEmpty || _bulk.isNotEmpty) {
+      final item = _next();
       var ok = false;
       try {
         ok = await _send(item.frame);

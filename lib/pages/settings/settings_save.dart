@@ -69,6 +69,7 @@ AppSettings snapshotSettings() => AppSettings(
   aiPlaceSuggestions: aiPlaceSuggestions,
   ttsSpeechRate: ttsSpeechRate,
   voicePackRate: voicePackRate,
+  voiceOutput: voiceOutput,
   ttsPitch: ttsPitch,
   aiProvider: aiProvider,
   aiDeepSeekBaseUrl: aiDeepSeekBaseUrl,

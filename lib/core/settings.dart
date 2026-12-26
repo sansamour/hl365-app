@@ -164,6 +164,10 @@ class AppSettings {
   /// made the TTS itself too fast.
   final double voicePackRate;
 
+  /// Where guidance is spoken: 'phone', 'display' (the HL365 screen's speaker;
+  /// the phone while it is not connected) or 'both'.
+  final String voiceOutput;
+
   /// Spoken guidance voice pitch (0.5–2.0, default 1.0).
   final double ttsPitch;
 
@@ -241,6 +245,7 @@ class AppSettings {
     this.aiPlaceSuggestions = true,
     this.ttsSpeechRate = 0.55,
     this.voicePackRate = 1.0,
+    this.voiceOutput = 'phone',
     this.ttsPitch = 1.0,
     this.aiProvider = 'auto',
     this.aiDeepSeekBaseUrl = '',
@@ -294,6 +299,7 @@ class AppSettings {
     'aiPlaceSuggestions': aiPlaceSuggestions,
     'ttsSpeechRate': ttsSpeechRate,
     'voicePackRate': voicePackRate,
+    'voiceOutput': voiceOutput,
     'ttsPitch': ttsPitch,
     'aiProvider': aiProvider,
     'aiDeepSeekBaseUrl': aiDeepSeekBaseUrl,
@@ -335,6 +341,7 @@ class AppSettings {
     bool? aiPlaceSuggestions,
     double? ttsSpeechRate,
     double? voicePackRate,
+    String? voiceOutput,
     double? ttsPitch,
     String? aiProvider,
     String? aiDeepSeekBaseUrl,
@@ -387,6 +394,7 @@ class AppSettings {
       aiPlaceSuggestions: aiPlaceSuggestions ?? this.aiPlaceSuggestions,
       ttsSpeechRate: ttsSpeechRate ?? this.ttsSpeechRate,
       voicePackRate: voicePackRate ?? this.voicePackRate,
+      voiceOutput: voiceOutput ?? this.voiceOutput,
       ttsPitch: ttsPitch ?? this.ttsPitch,
       aiProvider: aiProvider ?? this.aiProvider,
       aiDeepSeekBaseUrl: aiDeepSeekBaseUrl ?? this.aiDeepSeekBaseUrl,
@@ -468,6 +476,9 @@ double ttsSpeechRate = 0.55;
 /// Playback tempo of the pre-recorded voice pack — a multiplier on the tempo the
 /// clips were recorded at (see [AppSettings.voicePackRate]). 1.0 = as recorded.
 double voicePackRate = 1.0;
+
+/// See [AppSettings.voiceOutput].
+String voiceOutput = 'phone';
 
 /// Spoken guidance voice pitch (0.5–2.0, default 1.0).
 double ttsPitch = 1.0;
@@ -569,6 +580,10 @@ Future<AppSettings> _loadSettingsOnce() async {
     );
     // Clips are recordings: 1.0 = the tempo they were baked at. The band is
     // narrower than TTS's because extremes sound like a chipmunk / a drag.
+    final rawOutput = j['voiceOutput'];
+    final output = rawOutput == 'display' || rawOutput == 'both'
+        ? rawOutput as String
+        : 'phone';
     final packRate = ((j['voicePackRate'] ?? 1.0) as num).toDouble().clamp(
       0.6,
       1.6,
@@ -595,6 +610,7 @@ Future<AppSettings> _loadSettingsOnce() async {
     aiPlaceSuggestions = placeSuggestions;
     ttsSpeechRate = speechRate;
     voicePackRate = packRate;
+    voiceOutput = output;
     ttsPitch = pitch;
     aiProvider = aiProv;
     aiDeepSeekBaseUrl = aiBase;
@@ -649,6 +665,7 @@ Future<AppSettings> _loadSettingsOnce() async {
       aiPlaceSuggestions: placeSuggestions,
       ttsSpeechRate: speechRate,
       voicePackRate: packRate,
+      voiceOutput: output,
       ttsPitch: pitch,
       aiProvider: aiProv,
       aiDeepSeekBaseUrl: aiBase,
@@ -680,6 +697,7 @@ Future<void> saveSettings(AppSettings s) async {
     aiPlaceSuggestions = s.aiPlaceSuggestions;
     ttsSpeechRate = s.ttsSpeechRate;
     voicePackRate = s.voicePackRate;
+    voiceOutput = s.voiceOutput;
     ttsPitch = s.ttsPitch;
     aiProvider = s.aiProvider;
     aiDeepSeekBaseUrl = s.aiDeepSeekBaseUrl;

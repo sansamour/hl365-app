@@ -32,6 +32,7 @@ import UIKit
 final class VoiceAudio: NSObject, AVAudioPlayerDelegate {
   private let channel: FlutterMethodChannel
   private var player: AVAudioPlayer?
+  private let writer = AVSpeechSynthesizer()
   /// Set while a caller waits for the current clip to end.
   private var waiting: FlutterResult?
 
@@ -66,8 +67,59 @@ final class VoiceAudio: NSObject, AVAudioPlayerDelegate {
     case "stopAsset":
       finish(false)
       result(nil)
+    case "decode":
+      let args = call.arguments as? [String: Any] ?? [:]
+      let asset = args["asset"] as? String
+      let path =
+        asset.map { Bundle.main.path(forResource: FlutterDartProject.lookupKey(forAsset: $0), ofType: nil) }
+        ?? (args["path"] as? String)
+      DispatchQueue.global(qos: .userInitiated).async {
+        let sound = path.flatMap { SpeechSound.decode($0) }
+        DispatchQueue.main.async { result(sound) }
+      }
+    case "opus":
+      let pcm = (call.arguments as? [String: Any])?["pcm"] as? FlutterStandardTypedData
+      DispatchQueue.global(qos: .userInitiated).async {
+        let packets = pcm.flatMap { SpeechSound.opus($0.data) }
+        DispatchQueue.main.async {
+          result(packets.map { FlutterStandardTypedData(bytes: $0) })
+        }
+      }
+    case "synth":
+      synth(call.arguments as? [String: Any] ?? [:], result)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// The phone's own voice as sound instead of over the speaker (for the HL365
+  /// display). Needs no audio session, so music is not touched.
+  private func synth(_ args: [String: Any], _ result: @escaping FlutterResult) {
+    guard let text = args["text"] as? String else {
+      result(nil)
+      return
+    }
+    let u = AVSpeechUtterance(string: text)
+    let name = args["voice"] as? String ?? ""
+    u.voice =
+      AVSpeechSynthesisVoice.speechVoices().first { !name.isEmpty && $0.name == name }
+      ?? AVSpeechSynthesisVoice(language: "vi-VN")
+    u.rate = (args["rate"] as? NSNumber)?.floatValue ?? AVSpeechUtteranceDefaultSpeechRate
+    u.pitchMultiplier = (args["pitch"] as? NSNumber)?.floatValue ?? 1
+    let sound = SpeechSound()
+    let queue = DispatchQueue(label: "hl365.synth")
+    writer.write(u) { buffer in
+      queue.async {
+        guard !sound.closed else { return }
+        guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
+          // An empty buffer = the end.
+          sound.closed = true
+          let done = sound.map
+          DispatchQueue.main.async { result(done) }
+          return
+        }
+        sound.append(pcm)
+      }
     }
   }
 
@@ -142,6 +194,97 @@ final class VoiceAudio: NSObject, AVAudioPlayerDelegate {
 
   func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
     if p === player { finish(false) }
+  }
+}
+
+/// Uncompressed mono 16-bit sound on its way to Dart: {"rate", "pcm"}.
+final class SpeechSound {
+  private var rate = 0
+  private var pcm = Data()
+  var closed = false
+
+  var map: [String: Any]? {
+    pcm.isEmpty ? nil : ["rate": rate, "pcm": FlutterStandardTypedData(bytes: pcm)]
+  }
+
+  /// First channel of [b], whatever its sample format.
+  func append(_ b: AVAudioPCMBuffer) {
+    rate = Int(b.format.sampleRate)
+    let n = Int(b.frameLength)
+    let step = b.stride
+    var part = [Int16](repeating: 0, count: n)
+    if let f = b.floatChannelData?[0] {
+      for i in 0..<n { part[i] = Int16(max(-1, min(1, f[i * step])) * 32767) }
+    } else if let s = b.int16ChannelData?[0] {
+      for i in 0..<n { part[i] = s[i * step] }
+    } else if let l = b.int32ChannelData?[0] {
+      for i in 0..<n { part[i] = Int16(l[i * step] >> 16) }
+    }
+    part.withUnsafeBytes { pcm.append(contentsOf: $0) }
+  }
+
+  /// 16 kHz mono 16-bit sound -> Opus packets of 20 ms, each after its length
+  /// (u16 little-endian).
+  static func opus(_ pcm: Data) -> Data? {
+    var asbd = AudioStreamBasicDescription(
+      mSampleRate: 16000, mFormatID: kAudioFormatOpus, mFormatFlags: 0, mBytesPerPacket: 0,
+      mFramesPerPacket: 320, mBytesPerFrame: 0, mChannelsPerFrame: 1, mBitsPerChannel: 0,
+      mReserved: 0)
+    let frames = AVAudioFrameCount((pcm.count / 640 + 2) * 320)
+    guard
+      let from = AVAudioFormat(
+        commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
+      let to = AVAudioFormat(streamDescription: &asbd),
+      let converter = AVAudioConverter(from: from, to: to),
+      let input = AVAudioPCMBuffer(pcmFormat: from, frameCapacity: frames),
+      let room = input.int16ChannelData?[0]
+    else { return nil }
+    input.frameLength = frames
+    memset(room, 0, Int(frames) * 2)
+    pcm.withUnsafeBytes { raw in
+      if let base = raw.baseAddress { memcpy(room, base, min(pcm.count, Int(frames) * 2)) }
+    }
+    converter.bitRate = 16000
+    var fed = false
+    var out = Data()
+    while true {
+      let packets = AVAudioCompressedBuffer(
+        format: to, packetCapacity: 16, maximumPacketSize: converter.maximumOutputPacketSize)
+      var error: NSError?
+      let status = converter.convert(to: packets, error: &error) { _, state in
+        if fed {
+          state.pointee = .endOfStream
+          return nil
+        }
+        fed = true
+        state.pointee = .haveData
+        return input
+      }
+      if status == .error { return nil }
+      if let info = packets.packetDescriptions {
+        for i in 0..<Int(packets.packetCount) {
+          let n = Int(info[i].mDataByteSize)
+          out.append(UInt8(n & 0xFF))
+          out.append(UInt8(n >> 8))
+          out.append(
+            Data(bytes: packets.data.advanced(by: Int(info[i].mStartOffset)), count: n))
+        }
+      }
+      if status == .endOfStream || packets.packetCount == 0 { break }
+    }
+    return out.isEmpty ? nil : out
+  }
+
+  static func decode(_ path: String) -> [String: Any]? {
+    guard let file = try? AVAudioFile(forReading: URL(fileURLWithPath: path)),
+      let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192)
+    else { return nil }
+    let sound = SpeechSound()
+    while file.framePosition < file.length {
+      guard (try? file.read(into: buffer)) != nil, buffer.frameLength > 0 else { break }
+      sound.append(buffer)
+    }
+    return sound.map
   }
 }
 

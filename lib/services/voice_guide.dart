@@ -6,10 +6,13 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show File;
+import 'dart:typed_data' show Int16List;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:navbridge/core/settings.dart'
     show
@@ -18,7 +21,10 @@ import 'package:navbridge/core/settings.dart'
         voiceBoostMax,
         ttsSpeechRate,
         voicePackRate,
-        ttsPitch;
+        ttsPitch,
+        voiceOutput;
+import 'package:navbridge/core/voice_frames.dart' show roundSpokenMeters;
+import 'package:navbridge/services/display_voice.dart';
 import 'package:navbridge/services/offline_tiles.dart' show voiceVolume;
 import 'package:navbridge/services/sound_alerts.dart' show SoundAlerts;
 
@@ -169,6 +175,10 @@ class VoiceGuide {
   }
 
   Future<void> init() async {
+    DisplayVoice.instance
+      ..decodeAsset = _decodeClip
+      ..encodeOpus = _encodeOpus
+      ..cancelMake = _cancelRender;
     try {
       await _tts.setLanguage('vi-VN');
       await _tts.setSpeechRate(effectiveSpeechRate());
@@ -242,6 +252,7 @@ class VoiceGuide {
     // logs its sentence BEFORE it gets here, so the trip file stays complete.
     if (voiceMuted) return;
     if (!_ready || text.isEmpty) return;
+    if (DisplayVoice.instance.ready) text = roundSpokenMeters(text);
     final clip = SoundAlerts.clipForPhrase(text);
     if (clip != null) {
       _enqueue(_Announcement.clip(clip, priority));
@@ -288,6 +299,7 @@ class VoiceGuide {
 
   /// Stop whatever is playing right now (preemption or [stop]).
   Future<void> _interrupt() async {
+    if (DisplayVoice.instance.ready) DisplayVoice.instance.stop();
     try {
       await _tts.stop();
     } catch (_) {}
@@ -326,6 +338,156 @@ class VoiceGuide {
 
   /// Play ONE announcement and return when it has finished (or was stopped).
   Future<void> _play(_Announcement a) async {
+    if (kIsWeb || !DisplayVoice.instance.ready) return _playOnPhone(a);
+    final gen = _gen;
+    final onDisplay = await _sayOnDisplay(a);
+    if (gen != _gen) return; // cut while the sound was being made
+    if (onDisplay == null || voiceOutput == 'both') await _playOnPhone(a);
+    await onDisplay?.done;
+    DisplayVoice.instance.quiet();
+  }
+
+  /// Hand [a] to the HL365 display. Null = it cannot: the phone speaks.
+  Future<DisplaySpeech?> _sayOnDisplay(_Announcement a) async {
+    final display = DisplayVoice.instance;
+    try {
+      if (a.kind == _AnnKind.clip) {
+        return await display.say(
+          DisplayVoice.clipKey(a.asset!),
+          () => _decodeClip(a.asset!),
+        );
+      }
+      final text = a.text!;
+      return await display.say(
+        _speechKey(text),
+        () => _renderSpeech(text),
+        expect: Duration(
+          milliseconds: (_renderMsPerChar * text.length).round(),
+        ),
+      );
+    } catch (e) {
+      debugPrint('VOICE: display failed for "${a.label}": $e');
+      return null;
+    }
+  }
+
+  String _speechKey(String text) =>
+      'tts|$ttsVoiceName|${effectiveSpeechRate().toStringAsFixed(2)}|'
+      '${ttsPitch.toStringAsFixed(2)}|$text';
+
+  /// Have the display ready to say [texts], the first one soonest. A slow phone
+  /// needs seconds to make a sentence (6.5 s on a Masstel Tab 8A).
+  void prepare(List<String> texts) {
+    if (kIsWeb || !_ready || voiceMuted) return;
+    DisplayVoice.instance.prepare({
+      for (final t in texts.map(roundSpokenMeters))
+        if (SoundAlerts.clipForPhrase(t) == null)
+          _speechKey(t): () => _renderSpeech(t),
+    });
+  }
+
+  RawSpeech? _rawFrom(Map<Object?, Object?>? m) {
+    final pcm = m?['pcm'], rate = m?['rate'];
+    if (pcm is! Uint8List || rate is! int || pcm.length < 2) return null;
+    // A copy, so that the 16-bit view is aligned.
+    final own = Uint8List.fromList(pcm);
+    return RawSpeech(own.buffer.asInt16List(0, own.length ~/ 2), rate);
+  }
+
+  Future<RawSpeech?> _decodeClip(String asset) async => _rawFrom(
+    await _audioChannel
+        .invokeMapMethod<Object?, Object?>('decode', {'asset': asset})
+        .timeout(const Duration(seconds: 8), onTimeout: () => null),
+  );
+
+  Future<Uint8List?> _encodeOpus(Int16List pcm) async {
+    try {
+      return await _audioChannel
+          .invokeMethod<Uint8List>('opus', {
+            'pcm': pcm.buffer.asUint8List(pcm.offsetInBytes, pcm.lengthInBytes),
+          })
+          .timeout(const Duration(seconds: 5), onTimeout: () => null);
+    } catch (e) {
+      debugPrint('VOICE: no Opus encoder: $e');
+      return null;
+    }
+  }
+
+  bool _synthWaits = false;
+
+  /// How long this phone takes to make a sentence, per character; learned.
+  double _renderMsPerChar = 0;
+  Completer<RawSpeech?>? _renderCut;
+  int _renderNo = 0;
+
+  void _cancelRender() {
+    final cut = _renderCut;
+    if (cut == null || cut.isCompleted) return;
+    cut.complete(null);
+    // The engine too, or its late end is taken for the end of the next one.
+    if (defaultTargetPlatform != TargetPlatform.iOS) unawaited(_tts.stop());
+  }
+
+  /// [text] in the phone's voice, as sound instead of over the speaker. Null
+  /// when it failed or was cut short.
+  Future<RawSpeech?> _renderSpeech(String text) async {
+    final cut = _renderCut = Completer<RawSpeech?>();
+    final t = Stopwatch()..start();
+    final sound = await Future.any([
+      _render(text).catchError((Object e) {
+        debugPrint('VOICE: render failed: $e');
+        return null;
+      }),
+      cut.future,
+    ]);
+    if (identical(_renderCut, cut)) _renderCut = null;
+    if (sound != null || cut.isCompleted) {
+      // When cut it would have taken longer still: never lower the figure then.
+      final now = t.elapsedMilliseconds / text.length;
+      _renderMsPerChar = sound != null
+          ? (_renderMsPerChar == 0 ? now : _renderMsPerChar * 0.5 + now * 0.5)
+          : (now > _renderMsPerChar && t.elapsedMilliseconds > 1000
+                ? now
+                : _renderMsPerChar);
+    }
+    return sound;
+  }
+
+  Future<RawSpeech?> _render(String text) async {
+    const patience = Duration(seconds: 20);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return _rawFrom(
+        await _audioChannel
+            .invokeMapMethod<Object?, Object?>('synth', {
+              'text': text,
+              'voice': ttsVoiceName,
+              'rate': effectiveSpeechRate(),
+              'pitch': ttsPitch.clamp(0.5, 2.0),
+            })
+            .timeout(patience, onTimeout: () => null),
+      );
+    }
+    if (!_synthWaits) {
+      await _tts.awaitSynthCompletion(true);
+      _synthWaits = true;
+    }
+    // A name of its own: one that was cut may still be written to.
+    final dir = (await getTemporaryDirectory()).path;
+    final file = File('$dir/say${_renderNo++ % 4}.wav');
+    if (file.existsSync()) file.deleteSync();
+    await _tts
+        .synthesizeToFile(text, file.path, true)
+        .timeout(patience, onTimeout: () => null);
+    if (!file.existsSync()) return null;
+    return _rawFrom(
+      await _audioChannel
+          .invokeMapMethod<Object?, Object?>('decode', {'path': file.path})
+          .timeout(patience, onTimeout: () => null),
+    );
+  }
+
+  /// Play [a] over the phone's speaker, to its end.
+  Future<void> _playOnPhone(_Announcement a) async {
     try {
       await _applyVolume();
       await _pauseMedia();

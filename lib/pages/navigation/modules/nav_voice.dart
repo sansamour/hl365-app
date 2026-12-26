@@ -514,6 +514,7 @@ extension _NavVoice on _NavigationPageState {
       // already covers the new segment after the turn.
       unawaited(_refreshRouteCameras());
     }
+    _prepareManeuver(nav, far, near);
     // Do NOT speak a fresh turn early just because it is the next one: the
     // three zones are the contract (400 / 300 / 100 m). A turn 2 km away is
     // only logged as "new"; its first callout comes when it enters [far].
@@ -732,7 +733,39 @@ extension _NavVoice on _NavigationPageState {
     };
   }
 
-  String _announce(NavProgress nav, int m, {bool now = false}) {
+  /// Make the callouts of the next turn before they are due (see
+  /// [VoiceGuide.prepare]): a slow phone cannot make them in time.
+  void _prepareManeuver(NavProgress nav, double far, double near) {
+    if (!DisplayVoice.instance.ready || nav.iconCode == iconArrive) return;
+    final t = navNow();
+    final last = _lastPrepareAt;
+    if (last != null && t.difference(last).inSeconds.abs() < 4) return;
+    _lastPrepareAt = t;
+    unawaited(() async {
+      await _ensureNextStreetLimit(nav);
+      if (!mounted || !_navigating) return;
+      _voice.prepare([
+        if (!_spokenFar && nav.meter > near)
+          _announce(nav, min(nav.meter, far.floor()), dry: true),
+        if (!_spokenNear && nav.meter > 100)
+          _announce(nav, min(nav.meter, near.floor()), dry: true),
+        if (!_spokenFinal) _announce(nav, 100, now: true, dry: true),
+        // the callout may come a little late: one step nearer too
+        if (!_spokenFar && nav.meter > far)
+          _announce(nav, far.floor() - 50, dry: true),
+        if (!_spokenNear && nav.meter > near)
+          _announce(nav, near.floor() - 50, dry: true),
+      ]);
+    }());
+  }
+
+  /// [dry] = only the words, nothing is being spoken.
+  String _announce(
+    NavProgress nav,
+    int m, {
+    bool now = false,
+    bool dry = false,
+  }) {
     final verb = maneuverVerb(nav.iconCode);
     // "đi a b c, sau đó next move" — say the road you're ON first, then the
     // maneuver. `nextText` is the road you turn INTO for the upcoming maneuver.
@@ -804,12 +837,13 @@ extension _NavVoice on _NavigationPageState {
     // A number that is not in force yet is said as the NEXT one — "Tốc độ tiếp
     // theo là X km/h" — so it cannot be heard as this road's limit.
     final limitTxt = manoeuvreLimitPhrase(lim);
-    if (lim.kmh > 0) _noteLimitSpoken(lim.kmh);
+    if (lim.kmh > 0 && !dry) _noteLimitSpoken(lim.kmh);
     if (now) {
       return '$verb$into$nextNext.$limitTxt';
     }
     if (onRoad.isEmpty) {
-      return 'Sau ${formatDistanceSpoken(m)}, $verb$into$nextNext.$limitTxt';
+      return 'Sau ${formatDistanceSpoken(m)}, '
+          '$verb$into$nextNext.$limitTxt';
     }
     return 'Đi$onRoad, sau ${formatDistanceSpoken(m)}, '
         '$verb$into$nextNext.$limitTxt';
