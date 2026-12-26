@@ -4,6 +4,12 @@ All notable changes to NavBridge. Versions follow `X.Y.Z+build` in `pubspec.yaml
 each release is committed on `main` as `release: X.Y.Z (build NNNN)` and tagged
 `vX.Y.Z`.
 
+## 1.3.6 — 2026-12-26 (build 4028)
+
+- **The car arrow follows the road in a simulated drive.** Real fixes are
+  ignored there and nothing else updated the heading, so the arrow kept the
+  parked phone's direction while the map turned with the route.
+
 ## 1.3.5 — 2026-12-26 (build 4027)
 
 - **iPhone: camera and sign icons stay on the road.** While the map followed the

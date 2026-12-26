@@ -98,6 +98,15 @@ class StrictHeading {
     return result;
   }
 
+  /// Forget everything: the next fix does not continue the last one (a
+  /// simulated drive starts or ends somewhere else than the phone).
+  void reset() {
+    heading = null;
+    _pending = null;
+    _pendingAt = null;
+    _lastFix = null;
+  }
+
   /// Angular difference between two headings, 0–180°.
   double _angDiff(double a, double b) {
     var d = (a - b) % 360;

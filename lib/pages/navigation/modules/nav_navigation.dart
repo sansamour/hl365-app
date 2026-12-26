@@ -819,6 +819,7 @@ extension _NavNavigation on _NavigationPageState {
     var noiseN = 0;
     var noiseRaw = 0.0, noiseFilt = 0.0;
     var lastNoiseLog = DateTime.now().millisecondsSinceEpoch;
+    _headingFilter.reset(); // the parked phone's heading is not the car's
     _simTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (!mounted) return;
       final e = _engine;
@@ -829,6 +830,9 @@ extension _NavNavigation on _NavigationPageState {
         _stopSimulation();
       }
       final pos = e.positionAtDistance(_simDist);
+      // Real fixes are ignored during the sim, so nothing else turns the car:
+      // the arrow kept the parked phone's heading for the whole drive.
+      if (_simulating) _headingFilter.update(null, pos);
       _handleNav(pos, speedMps: 16);
       // Kalman noise demo (logged to logcat every ~4 s).
       final sf = noiseSim.next();
@@ -872,6 +876,7 @@ extension _NavNavigation on _NavigationPageState {
     // corruption as the stale-file clobbers. Mirrors `_stopReplaySession`.
     if (_trackSimRunning) resetNavClock();
     if (!_simulating) return;
+    _headingFilter.reset();
     setNavState(() => _simulating = false);
     debugPrint('SIM: simulation stopped');
   }

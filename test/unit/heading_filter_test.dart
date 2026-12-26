@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:navbridge/core/heading_filter.dart';
@@ -11,15 +13,19 @@ import 'package:navbridge/core/heading_filter.dart';
 /// the car is RIDING the segment.
 void main() {
   /// ~1.1 m of north per 1e-5 deg of latitude.
-  LatLng at(double metresNorth) => LatLng(10.79 + metresNorth / 111320.0, 106.63);
+  LatLng at(double metresNorth) =>
+      LatLng(10.79 + metresNorth / 111320.0, 106.63);
 
-  test('travel: sub-2 m movement HOLDS, so it needs the phone to move first', () {
-    final f = StrictHeading();
-    f.update(180, at(0)); // first fix: seeds from the receiver (180 = south)
-    // 1 m north between fixes is below the 2 m threshold → no travel bearing,
-    // so the heading stays on the seeded 180.
-    expect(f.update(180, at(1)), 180);
-  });
+  test(
+    'travel: sub-2 m movement HOLDS, so it needs the phone to move first',
+    () {
+      final f = StrictHeading();
+      f.update(180, at(0)); // first fix: seeds from the receiver (180 = south)
+      // 1 m north between fixes is below the 2 m threshold → no travel bearing,
+      // so the heading stays on the seeded 180.
+      expect(f.update(180, at(1)), 180);
+    },
+  );
 
   test('phone: a reported heading is used even while crawling', () {
     final f = StrictHeading();
@@ -28,15 +34,18 @@ void main() {
     expect(f.update(305, at(1), preferPhone: true), 305);
   });
 
-  test('phone: falls back to the travel bearing when the fix has no heading', () {
-    final f = StrictHeading();
-    f.update(0, at(0));
-    // 10 m due north → travel bearing ~0. The receiver reports NaN (no bearing
-    // yet), so 'phone' must not throw the direction away.
-    final h = f.update(double.nan, at(10), preferPhone: true);
-    expect(h, isNotNull);
-    expect(h! < 1 || h > 359, isTrue, reason: 'roughly due north, got $h');
-  });
+  test(
+    'phone: falls back to the travel bearing when the fix has no heading',
+    () {
+      final f = StrictHeading();
+      f.update(0, at(0));
+      // 10 m due north → travel bearing ~0. The receiver reports NaN (no bearing
+      // yet), so 'phone' must not throw the direction away.
+      final h = f.update(double.nan, at(10), preferPhone: true);
+      expect(h, isNotNull);
+      expect(h! < 1 || h > 359, isTrue, reason: 'roughly due north, got $h');
+    },
+  );
 
   test('phone: one large jump does not spin the arrow (2 agreeing fixes)', () {
     final f = StrictHeading();
@@ -53,5 +62,21 @@ void main() {
     final f = StrictHeading();
     f.update(0, at(0));
     expect(f.update(30, at(10), preferPhone: true), 30);
+  });
+
+  test('simulated drive: 8 m steps turn the arrow, also round a corner', () {
+    final f = StrictHeading()..update(120, at(0)); // the parked phone
+    f.reset();
+    expect(f.heading, isNull);
+    f.update(null, at(0));
+    f.update(null, at(8));
+    expect(f.heading, closeTo(0, 1)); // north, not the phone's 120
+    LatLng east(double m) => LatLng(
+      at(8).latitude,
+      106.63 + m / (111320.0 * math.cos(10.79 * math.pi / 180)),
+    );
+    f.update(null, east(8));
+    f.update(null, east(16));
+    expect(f.heading, closeTo(90, 1));
   });
 }
